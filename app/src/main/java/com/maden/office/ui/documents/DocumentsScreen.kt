@@ -1,12 +1,13 @@
 package com.maden.office.ui.documents
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,29 +18,38 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,21 +59,24 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -71,32 +84,43 @@ import androidx.compose.ui.unit.dp
 import com.maden.office.data.DocumentEntity
 import com.maden.office.ui.theme.OnlyofficeBlue
 import com.maden.office.ui.theme.OnlyofficeOrange
+import com.maden.office.ui.theme.OnlyofficeTeal
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 @Composable
-fun DocumentsScreen(viewModel: DocumentsViewModel, modifier: Modifier = Modifier) {
+fun DocumentsScreen(
+    viewModel: DocumentsViewModel,
+    darkTheme: Boolean,
+    onToggleDark: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val state by viewModel.uiState.collectAsState()
     val selected = state.items.firstOrNull { it.id == state.selectedId }
 
     if (selected == null) {
-        HomeScreen(viewModel, modifier)
+        HomeScreen(viewModel, darkTheme, onToggleDark, modifier)
     } else {
         DocumentDetailScreen(selected, viewModel, modifier)
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeScreen(viewModel: DocumentsViewModel, modifier: Modifier = Modifier) {
+private fun HomeScreen(
+    viewModel: DocumentsViewModel,
+    darkTheme: Boolean,
+    onToggleDark: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val state by viewModel.uiState.collectAsState()
     val query by viewModel.query.collectAsState()
     val items by viewModel.filteredItems.collectAsState()
     val context = LocalContext.current
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var searchVisible by rememberSaveable { mutableStateOf(false) }
+    var chip by rememberSaveable { mutableStateOf("Semua") }
+    var grid by rememberSaveable { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<DocumentEntity?>(null) }
     var pendingExport by remember { mutableStateOf<DocumentEntity?>(null) }
 
@@ -125,57 +149,33 @@ private fun HomeScreen(viewModel: DocumentsViewModel, modifier: Modifier = Modif
         pendingExport = null
     }
 
+    val shown = items.filter { chip == "Semua" || it.kind.equals(chip, ignoreCase = true) }
+
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = { Text("Dokumen", fontWeight = FontWeight.SemiBold) },
-                navigationIcon = {
-                    IconButton(onClick = {}) {
-                        Icon(Icons.Filled.Menu, contentDescription = "Menu")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { searchVisible = !searchVisible }) {
-                        Icon(Icons.Filled.Search, contentDescription = "Cari")
-                    }
-                    IconButton(onClick = {
-                        openFileLauncher.launch(arrayOf("text/plain", "text/markdown", "*/*"))
-                    }) {
-                        Icon(Icons.Filled.FolderOpen, contentDescription = "Buka file")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = OnlyofficeBlue,
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White,
-                    actionIconContentColor = Color.White
-                )
-            )
-        },
         bottomBar = {
             NavigationBar(containerColor = OnlyofficeBlue) {
                 NavigationBarItem(
                     selected = tab == 0,
                     onClick = { tab = 0 },
-                    icon = { Icon(Icons.Filled.History, contentDescription = null) },
+                    icon = { Icon(Icons.Filled.History, null) },
                     label = { Text("Terbaru") },
-                    colors = onlyofficeNavColors()
+                    colors = navColors()
                 )
                 NavigationBarItem(
                     selected = tab == 1,
                     onClick = { tab = 1 },
-                    icon = { Icon(Icons.Filled.Smartphone, contentDescription = null) },
+                    icon = { Icon(Icons.Filled.Smartphone, null) },
                     label = { Text("Perangkat") },
-                    colors = onlyofficeNavColors()
+                    colors = navColors()
                 )
                 NavigationBarItem(
                     selected = tab == 2,
                     onClick = { tab = 2 },
-                    icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                    icon = { Icon(Icons.Filled.Settings, null) },
                     label = { Text("Pengaturan") },
-                    colors = onlyofficeNavColors()
+                    colors = navColors()
                 )
             }
         },
@@ -185,45 +185,42 @@ private fun HomeScreen(viewModel: DocumentsViewModel, modifier: Modifier = Modif
                 containerColor = OnlyofficeOrange,
                 contentColor = Color.White
             ) {
-                Icon(Icons.Filled.Add, contentDescription = "Dokumen baru")
+                Icon(Icons.Filled.Add, null)
+                Spacer(Modifier.width(6.dp))
+                Text("Baru", fontWeight = FontWeight.SemiBold)
             }
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            if (searchVisible) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = viewModel::setQuery,
-                    leadingIcon = { Icon(Icons.Filled.Search, null) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.setQuery("") }) {
-                                Icon(Icons.Filled.Clear, "Bersihkan")
-                            }
-                        }
-                    },
-                    placeholder = { Text("Cari judul atau isi dokumen") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-            }
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            Header(
+                total = state.items.size,
+                formats = state.items.map { it.kind }.distinct().size,
+                query = query,
+                onQuery = viewModel::setQuery,
+                chip = chip,
+                onChip = { chip = it },
+                grid = grid,
+                onToggleGrid = { grid = !grid },
+                onOpenFile = {
+                    openFileLauncher.launch(arrayOf("text/plain", "text/markdown", "*/*"))
+                }
+            )
 
             when (tab) {
                 2 -> SettingsPanel(
+                    darkTheme = darkTheme,
+                    onToggleDark = onToggleDark,
                     docCount = state.items.size,
                     onOpenFile = {
                         openFileLauncher.launch(arrayOf("text/plain", "text/markdown", "*/*"))
                     }
                 )
-                else -> DocumentList(
-                    items = items,
+                else -> DocumentBody(
+                    items = shown,
                     query = query,
+                    grid = grid,
+                    menuFor = menuFor,
+                    onMenuChange = { menuFor = it },
                     onOpen = { viewModel.open(it.id) },
                     onShare = { shareDoc(context, it) },
                     onExport = { doc ->
@@ -231,8 +228,7 @@ private fun HomeScreen(viewModel: DocumentsViewModel, modifier: Modifier = Modif
                         exportLauncher.launch("${doc.title}.txt")
                     },
                     onDelete = { viewModel.delete(it) },
-                    menuFor = menuFor,
-                    onMenuChange = { menuFor = it }
+                    onNew = { viewModel.openAddDialog(true) }
                 )
             }
         }
@@ -247,7 +243,7 @@ private fun HomeScreen(viewModel: DocumentsViewModel, modifier: Modifier = Modif
 }
 
 @Composable
-private fun onlyofficeNavColors() = NavigationBarItemDefaults.colors(
+private fun navColors() = NavigationBarItemDefaults.colors(
     selectedIconColor = Color.White,
     selectedTextColor = Color.White,
     indicatorColor = Color(0x33FFFFFF),
@@ -256,98 +252,328 @@ private fun onlyofficeNavColors() = NavigationBarItemDefaults.colors(
 )
 
 @Composable
-private fun DocumentList(
+private fun Header(
+    total: Int,
+    formats: Int,
+    query: String,
+    onQuery: (String) -> Unit,
+    chip: String,
+    onChip: (String) -> Unit,
+    grid: Boolean,
+    onToggleGrid: () -> Unit,
+    onOpenFile: () -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(OnlyofficeBlue, OnlyofficeTeal)))
+            .padding(20.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(OnlyofficeOrange),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.Description, null, tint = Color.White)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(
+                    "Halo, Maden",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Text(
+                    todayLabel(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.85f)
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatCard("Dokumen", total.toString(), Modifier.weight(1f))
+            StatCard("Format", formats.toString(), Modifier.weight(1f))
+            StatCard("Penyimpanan", "Lokal", Modifier.weight(1f))
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = Color.White,
+            tonalElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQuery,
+                leadingIcon = { Icon(Icons.Filled.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { onQuery("") }) {
+                            Icon(Icons.Filled.Clear, "Bersihkan")
+                        }
+                    }
+                },
+                placeholder = { Text("Cari judul atau isi dokumen", style = MaterialTheme.typography.bodyMedium) },
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf("Semua", "DOCX", "XLSX", "PPTX", "PDF", "TXT").forEach { k ->
+                FilterChip(
+                    selected = chip == k,
+                    onClick = { onChip(k) },
+                    label = { Text(k) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = OnlyofficeOrange,
+                        containerColor = Color.White.copy(alpha = 0.18f),
+                        labelColor = Color.White,
+                        selectedLabelColor = Color.White
+                    )
+                )
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Terbaru", style = MaterialTheme.typography.titleSmall, color = Color.White)
+            IconButton(onClick = onToggleGrid) {
+                Icon(
+                    if (grid) Icons.Filled.ViewList else Icons.Filled.GridView,
+                    "Ubah tampilan",
+                    tint = Color.White
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        color = Color.White.copy(alpha = 0.14f),
+        contentColor = Color.White
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
+        }
+    }
+}
+
+@Composable
+private fun DocumentBody(
     items: List<DocumentEntity>,
     query: String,
+    grid: Boolean,
+    menuFor: DocumentEntity?,
+    onMenuChange: (DocumentEntity?) -> Unit,
     onOpen: (DocumentEntity) -> Unit,
     onShare: (DocumentEntity) -> Unit,
     onExport: (DocumentEntity) -> Unit,
     onDelete: (DocumentEntity) -> Unit,
-    menuFor: DocumentEntity?,
-    onMenuChange: (DocumentEntity?) -> Unit
+    onNew: () -> Unit
 ) {
     if (items.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.fillMaxSize().padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                Modifier.size(116.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Filled.Description, null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(56.dp)
+                )
+            }
+            Spacer(Modifier.height(18.dp))
             Text(
-                if (query.isBlank()) "Belum ada dokumen. Tekan + untuk membuat."
-                else "Tidak ada hasil untuk \"$query\".",
+                if (query.isBlank()) "Belum ada dokumen" else "Tidak ada hasil",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (query.isBlank()) "Tekan tombol oranye “Baru” atau ikon folder untuk membuka file .txt / .md."
+                else "Coba kata kunci lain atau filter format yang berbeda.",
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Spacer(Modifier.height(18.dp))
+            OutlinedButton(onClick = onNew) {
+                Icon(Icons.Filled.Add, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Buat dokumen")
+            }
         }
         return
     }
 
-    LazyColumn(
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+    if (!grid) {
+        LazyColumn(
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(items, key = { it.id }) { doc ->
+                DocumentRow(
+                    doc = doc,
+                    menuOpen = menuFor?.id == doc.id,
+                    onMenuChange = onMenuChange,
+                    onOpen = { onOpen(doc) },
+                    onShare = { onShare(doc) },
+                    onExport = { onExport(doc) },
+                    onDelete = { onDelete(doc) }
+                )
+            }
+        }
+    } else {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            gridItems(items, key = { it.id }) { doc ->
+                GridCard(
+                    doc = doc,
+                    menuOpen = menuFor?.id == doc.id,
+                    onMenuChange = onMenuChange,
+                    onOpen = { onOpen(doc) },
+                    onShare = { onShare(doc) },
+                    onExport = { onExport(doc) },
+                    onDelete = { onDelete(doc) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DocumentRow(
+    doc: DocumentEntity,
+    menuOpen: Boolean,
+    onMenuChange: (DocumentEntity?) -> Unit,
+    onOpen: () -> Unit,
+    onShare: () -> Unit,
+    onExport: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Card(
+        onClick = onOpen,
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        item {
+        Row(
+            Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            FileBadge(doc.kind)
+            Column(Modifier.weight(1f)) {
+                Text(doc.title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "${doc.updatedAt.formatDateTime()} · ${doc.kind}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+            RowMenu(menuOpen, onMenuChange, doc, onShare, onExport, onDelete)
+        }
+    }
+}
+
+@Composable
+private fun GridCard(
+    doc: DocumentEntity,
+    menuOpen: Boolean,
+    onMenuChange: (DocumentEntity?) -> Unit,
+    onOpen: () -> Unit,
+    onShare: () -> Unit,
+    onExport: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Card(
+        onClick = onOpen,
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FileBadge(doc.kind)
+                RowMenu(menuOpen, onMenuChange, doc, onShare, onExport, onDelete, compact = true)
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(doc.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2)
+            Spacer(Modifier.height(4.dp))
             Text(
-                "Dokumen Saya",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                doc.updatedAt.formatDateTime(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        items(items, key = { it.id }) { doc ->
-            Card(
-                onClick = { onOpen(doc) },
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    FileBadge(doc.kind)
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            doc.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            "${doc.updatedAt.formatDateTime()} · ${doc.kind}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                    }
-                    Box {
-                        IconButton(onClick = { onMenuChange(doc) }) {
-                            Icon(Icons.Filled.MoreVert, "Lainnya", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        DropdownMenu(
-                            expanded = menuFor?.id == doc.id,
-                            onDismissRequest = { onMenuChange(null) }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Buka") },
-                                onClick = { onMenuChange(null); onOpen(doc) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Bagikan") },
-                                onClick = { onMenuChange(null); onShare(doc) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Simpan sebagai .txt") },
-                                leadingIcon = { Icon(Icons.Filled.Save, null) },
-                                onClick = { onMenuChange(null); onExport(doc) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Hapus") },
-                                leadingIcon = { Icon(Icons.Filled.Delete, null) },
-                                onClick = { onMenuChange(null); onDelete(doc) }
-                            )
-                        }
-                    }
-                }
-            }
+    }
+}
+
+@Composable
+private fun RowMenu(
+    menuOpen: Boolean,
+    onMenuChange: (DocumentEntity?) -> Unit,
+    doc: DocumentEntity,
+    onShare: () -> Unit,
+    onExport: () -> Unit,
+    onDelete: () -> Unit,
+    compact: Boolean = false
+) {
+    Box {
+        IconButton(onClick = { onMenuChange(doc) }) {
+            Icon(Icons.Filled.MoreVert, "Lainnya", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenuChange(null) }) {
+            DropdownMenuItem(text = { Text("Bagikan") }, leadingIcon = { Icon(Icons.Filled.Share, null) }, onClick = { onMenuChange(null); onShare() })
+            DropdownMenuItem(text = { Text("Simpan .txt") }, leadingIcon = { Icon(Icons.Filled.Save, null) }, onClick = { onMenuChange(null); onExport() })
+            DropdownMenuItem(
+                text = { Text("Hapus", color = MaterialTheme.colorScheme.error) },
+                leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                onClick = { onMenuChange(null); onDelete() }
+            )
         }
     }
 }
@@ -362,9 +588,7 @@ private fun FileBadge(kind: String) {
         else -> Color(0xFF5A6B7B) to "T"
     }
     Box(
-        modifier = Modifier
-            .size(42.dp)
-            .background(background, RoundedCornerShape(10.dp)),
+        Modifier.size(42.dp).background(background, MaterialTheme.shapes.small),
         contentAlignment = Alignment.Center
     ) {
         Text(letter, color = Color.White, fontWeight = FontWeight.Bold)
@@ -372,22 +596,47 @@ private fun FileBadge(kind: String) {
 }
 
 @Composable
-private fun SettingsPanel(docCount: Int, onOpenFile: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Pengaturan", style = MaterialTheme.typography.titleLarge)
-        Card(Modifier.fillMaxWidth()) {
+private fun SettingsPanel(
+    darkTheme: Boolean,
+    onToggleDark: () -> Unit,
+    docCount: Int,
+    onOpenFile: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("Pengaturan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Maden Office", fontWeight = FontWeight.SemiBold)
-                Text("Versi 1.0.0 · $docCount dokumen tersimpan", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Versi 1.0.0 · $docCount dokumen tersimpan lokal", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Row(
+                Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.DarkMode, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Mode gelap", style = MaterialTheme.typography.titleSmall)
+                        Text("Tema malam yang nyaman dibaca", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Switch(checked = darkTheme, onCheckedChange = { onToggleDark() })
             }
         }
         OutlinedButton(onClick = onOpenFile, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Filled.FolderOpen, null)
-            Spacer(Modifier.size(8.dp))
+            Spacer(Modifier.width(8.dp))
             Text("Buka file .txt / .md")
         }
         Text(
-            "APK debug dan AAB rilis dibangun otomatis lewat GitHub Actions. AAB rilis dapat ditandatangani keystore Play Store melalui repository Secrets.",
+            "APK debug dan AAB rilis dibangun otomatis oleh GitHub Actions. Tambahkan keystore di repository Secrets untuk menandatangani AAB produksi Play Store.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -418,20 +667,23 @@ private fun AddDocumentDialog(
                 Text("Jenis dokumen", style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     kinds.forEach { k ->
-                        TextButton(onClick = { kind = k }) {
-                            Text(
-                                k,
-                                color = if (kind == k) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant
+                        FilterChip(
+                            selected = kind == k,
+                            onClick = { kind = k },
+                            label = { Text(k) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = OnlyofficeBlue,
+                                labelColor = MaterialTheme.colorScheme.onSurface,
+                                selectedLabelColor = Color.White
                             )
-                        }
+                        )
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = { onAdd(title.ifBlank { "Tanpa Judul" }, kind) }) {
-                Text("Buat", color = OnlyofficeBlue)
+                Text("Buat", color = OnlyofficeBlue, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
@@ -440,7 +692,6 @@ private fun AddDocumentDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DocumentDetailScreen(
     doc: DocumentEntity,
@@ -463,89 +714,92 @@ private fun DocumentDetailScreen(
         pendingExport = null
     }
 
-    Scaffold(
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = { Text(doc.title, maxLines = 1) },
-                navigationIcon = {
-                    IconButton(onClick = viewModel::back) {
-                        Icon(Icons.Filled.ArrowBack, "Kembali")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { shareDoc(context, doc) }) {
-                        Icon(Icons.Filled.Share, "Bagikan")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = OnlyofficeBlue,
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White,
-                    actionIconContentColor = Color.White
-                )
-            )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                "${doc.kind} · diubah ${doc.updatedAt.formatDateTime()}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            OutlinedTextField(
-                value = doc.content,
-                onValueChange = { viewModel.updateContent(doc.id, it) },
-                label = { Text("Isi dokumen") },
-                modifier = Modifier
+    Scaffold(modifier = modifier, containerColor = MaterialTheme.colorScheme.background) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            Column(
+                Modifier
                     .fillMaxWidth()
-                    .weight(1f),
-                minLines = 8
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = {
-                        pendingExport = doc
-                        exportLauncher.launch("${doc.title}.txt")
-                    },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Filled.Save, null)
-                    Spacer(Modifier.size(8.dp))
-                    Text("Simpan .txt")
-                }
-                OutlinedButton(
-                    onClick = { shareDoc(context, doc) },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Filled.Share, null)
-                    Spacer(Modifier.size(8.dp))
-                    Text("Bagikan")
+                    .background(Brush.verticalGradient(listOf(OnlyofficeBlue, OnlyofficeTeal)))
+                    .padding(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = viewModel::back) {
+                        Icon(Icons.Filled.ArrowBack, "Kembali", tint = Color.White)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(doc.title, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1)
+                        Text(
+                            "${doc.kind} · diubah ${doc.updatedAt.formatDateTime()}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.85f)
+                        )
+                    }
+                    IconButton(onClick = { shareDoc(context, doc) }) {
+                        Icon(Icons.Filled.Share, "Bagikan", tint = Color.White)
+                    }
                 }
             }
-            TextButton(
-                onClick = { viewModel.delete(doc) },
-                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                    contentColor = MaterialTheme.colorScheme.error
-                ),
-                modifier = Modifier.fillMaxWidth()
+
+            Column(
+                Modifier.fillMaxSize().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Icon(Icons.Filled.Delete, null)
-                Spacer(Modifier.size(8.dp))
-                Text("Hapus dokumen")
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 1.dp,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    OutlinedTextField(
+                        value = doc.content,
+                        onValueChange = { viewModel.updateContent(doc.id, it) },
+                        label = { Text("Isi dokumen") },
+                        minLines = 10,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        ),
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            pendingExport = doc
+                            exportLauncher.launch("${doc.title}.txt")
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Filled.Save, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Simpan .txt")
+                    }
+                    OutlinedButton(
+                        onClick = { shareDoc(context, doc) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Filled.Share, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Bagikan")
+                    }
+                }
+                TextButton(
+                    onClick = { viewModel.delete(doc) },
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Filled.Delete, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Hapus dokumen")
+                }
             }
         }
     }
 }
 
-private fun shareDoc(context: android.content.Context, doc: DocumentEntity) {
+private fun shareDoc(context: Context, doc: DocumentEntity) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, doc.title)
@@ -554,7 +808,7 @@ private fun shareDoc(context: android.content.Context, doc: DocumentEntity) {
     context.startActivity(Intent.createChooser(send, "Bagikan melalui"))
 }
 
-private fun displayName(uri: Uri, context: android.content.Context): String {
+private fun displayName(uri: Uri, context: Context): String {
     var name = "dokumen.txt"
     context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
         val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
@@ -564,6 +818,9 @@ private fun displayName(uri: Uri, context: android.content.Context): String {
     }
     return name
 }
+
+private fun todayLabel(): String =
+    SimpleDateFormat("EEEE, d MMM yyyy", Locale("id")).format(Date())
 
 private fun Long.formatDateTime(): String =
     SimpleDateFormat("dd MMM yyyy · HH:mm", Locale("id")).format(Date(this))

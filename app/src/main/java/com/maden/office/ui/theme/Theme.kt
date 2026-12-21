@@ -2,17 +2,19 @@ package com.maden.office.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
-// Palette menyerupai ONLYOFFICE Documents: header biru navy, FAB oranye, latar putih
+// Palette modern ala office suite: navy -> teal gradient, aksen oranye
 val OnlyofficeBlue = Color(0xFF2E6DA4)
+val OnlyofficeTeal = Color(0xFF2F8F8C)
 val OnlyofficeOrange = Color(0xFFF28C28)
-val OnlyofficeSurface = Color(0xFFFFFFFF)
-val OnlyofficeBackground = Color(0xFFF5F7FA)
-val OnlyofficeTextPrimary = Color(0xFF1F2933)
+val OnlyofficeBackground = Color(0xFFF4F7FA)
+val OnlyofficeTextPrimary = Color(0xFF16242F)
 val OnlyofficeTextSecondary = Color(0xFF5B6B7B)
 val OnlyofficeDivider = Color(0xFFD9E1E8)
 
@@ -25,7 +27,7 @@ private val LightColors = lightColorScheme(
     onSecondary = Color.White,
     background = OnlyofficeBackground,
     onBackground = OnlyofficeTextPrimary,
-    surface = OnlyofficeSurface,
+    surface = Color.White,
     onSurface = OnlyofficeTextPrimary,
     surfaceVariant = Color(0xFFEEF2F6),
     onSurfaceVariant = OnlyofficeTextSecondary,
@@ -39,14 +41,22 @@ private val DarkColors = darkColorScheme(
     onPrimary = Color(0xFF10334F),
     secondary = OnlyofficeOrange,
     onSecondary = Color(0xFF4A2A05),
-    background = Color(0xFF12161B),
+    background = Color(0xFF10151B),
     onBackground = Color(0xFFE6EDF3),
-    surface = Color(0xFF1B222A),
+    surface = Color(0xFF1A222B),
     onSurface = Color(0xFFE6EDF3),
     surfaceVariant = Color(0xFF26313B),
     onSurfaceVariant = Color(0xFFA9BAC8),
     outline = Color(0xFF3A4753),
     error = Color(0xFFE57373)
+)
+
+private val AppShapes = Shapes(
+    extraSmall = 8.dp,
+    small = 12.dp,
+    medium = 16.dp,
+    large = 22.dp,
+    extraLarge = 28.dp
 )
 
 @Composable
@@ -56,6 +66,7 @@ fun MadenOfficeTheme(
 ) {
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
+        shapes = AppShapes,
         content = content
     )
 }
