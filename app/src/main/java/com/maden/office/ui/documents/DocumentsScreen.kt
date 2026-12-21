@@ -488,7 +488,7 @@ private fun FolderBrowser(
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (currentFolderId == null) {
             item { SectionLabel("Folder (${folders.size})") }
-            items(folders, key = { it.id }) { folder ->
+            items(folders, key = { "folder-${it.id}" }) { folder ->
                 Card(
                     onClick = { onOpenFolder(folder.id) },
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -515,7 +515,7 @@ private fun FolderBrowser(
             if (docs.isEmpty()) {
                 item { EmptyNote("Belum ada dokumen di root.") }
             }
-            items(docs, key = { it.id }) { doc -> DocRow(doc, actions(doc)) { onOpen(doc) } }
+            items(docs, key = { "doc-${it.id}" }) { doc -> DocRow(doc, actions(doc)) { onOpen(doc) } }
         } else {
             item {
                 TextButton(onClick = onCloseFolder) {
@@ -525,7 +525,7 @@ private fun FolderBrowser(
             if (folderDocs.isEmpty()) {
                 item { EmptyNote("Folder ini kosong. Tekan “Baru” untuk membuat dokumen.") }
             }
-            items(folderDocs, key = { it.id }) { doc -> DocRow(doc, actions(doc)) { onOpen(doc) } }
+            items(folderDocs, key = { "doc-${it.id}" }) { doc -> DocRow(doc, actions(doc)) { onOpen(doc) } }
         }
     }
 }
@@ -546,7 +546,7 @@ private fun SimpleList(
         if (docs.isEmpty()) {
             item { EmptyNote(emptyText) }
         }
-        items(docs, key = { it.id }) { doc -> DocRow(doc, actions(doc), { onOpen(doc) }) }
+        items(docs, key = { "doc-${it.id}" }) { doc -> DocRow(doc, actions(doc), { onOpen(doc) }) }
     }
 }
 
