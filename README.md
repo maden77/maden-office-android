@@ -13,6 +13,7 @@ push ke `main`.
 
 ## Fitur saat ini
 
+- UI bergaya ONLYOFFICE Documents: header biru, FAB oranye, daftar file dengan ikon tipe dokumen, navigasi bawah (Terbaru / Perangkat / Pengaturan)
 - Buat dokumen baru (judul + jenis DOCX / XLSX / PPTX / PDF) lewat dialog
 - Buka file `.txt` / `.md` lewat Storage Access Framework
 - Isi dokumen, tersimpan otomatis ke Room; ekspor sebagai `.txt` dan bagikan (share sheet)
