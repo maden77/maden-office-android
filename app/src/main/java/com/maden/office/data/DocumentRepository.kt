@@ -1,13 +1,15 @@
 package com.maden.office.data
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
 
 class DocumentRepository(
     private val documentDao: DocumentDao,
     private val folderDao: FolderDao
 ) {
     fun activeRoot(): Flow<List<DocumentEntity>> = documentDao.observeActive(null)
-    fun activeIn(folderId: Long?): Flow<List<DocumentEntity>> = documentDao.observeActive(folderId)
+    fun activeDocuments(folderId: Flow<Long?>): Flow<List<DocumentEntity>> =
+        folderId.flatMapLatest { id -> documentDao.observeActive(id) }
     val favorites: Flow<List<DocumentEntity>> = documentDao.observeFavorites()
     val trashed: Flow<List<DocumentEntity>> = documentDao.observeTrashed()
     val folders: Flow<List<FolderEntity>> = folderDao.observeAll()

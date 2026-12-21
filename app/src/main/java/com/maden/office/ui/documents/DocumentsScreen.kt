@@ -489,7 +489,10 @@ private fun FolderBrowser(
         if (currentFolderId == null) {
             item { SectionLabel("Folder (${folders.size})") }
             items(folders, key = { it.id }) { folder ->
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Card(
+                    onClick = { onOpenFolder(folder.id) },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Folder, null, tint = OnlyofficeBlue)
                         Spacer(Modifier.width(12.dp))
@@ -659,7 +662,7 @@ private fun SettingsPanel(
 private fun AddDocumentDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Unit) {
     var title by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf("DOCX") }
-    val kinds = listOf("DOCX", "XLSX", "PPTX", "PDF", "SHEET", "SLIDE")
+    val kinds = listOf("DOCX", "XLSX", "PPTX", "SHEET", "SLIDE")
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Dokumen Baru") },
@@ -695,7 +698,12 @@ private fun FolderNameDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) 
         onDismissRequest = onDismiss,
         title = { Text("Folder Baru") },
         text = { OutlinedTextField(name, { name = it }, label = { Text("Nama folder") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-        confirmButton = { TextButton(onClick = { onCreate(name) }) { Text("Buat") } },
+        confirmButton = {
+            TextButton(
+                onClick = { onCreate(name.trim()) },
+                enabled = name.isNotBlank()
+            ) { Text("Buat") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
     )
 }

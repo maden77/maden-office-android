@@ -37,6 +37,7 @@ class DocumentsViewModel(private val repository: DocumentRepository) : ViewModel
     private val _uiState = MutableStateFlow(DocUiState())
     val uiState: StateFlow<DocUiState> = _uiState.asStateFlow()
 
+    private val _currentFolderId = MutableStateFlow<Long?>(null)
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
@@ -51,7 +52,7 @@ class DocumentsViewModel(private val repository: DocumentRepository) : ViewModel
 
     init {
         viewModelScope.launch {
-            repository.activeRoot().collect { list ->
+            repository.activeDocuments(_currentFolderId).collect { list ->
                 _uiState.update { it.copy(items = list) }
             }
         }
@@ -96,8 +97,12 @@ class DocumentsViewModel(private val repository: DocumentRepository) : ViewModel
 
     // ----- Organisasi: folder, favorit, sampah, rename, duplikat -----
 
-    fun openFolder(folderId: Long?) = _uiState.update { it.copy(currentFolderId = folderId) }
-    fun closeFolder() = _uiState.update { it.copy(currentFolderId = null) }
+    fun openFolder(folderId: Long?) {
+        _currentFolderId.value = folderId
+        _uiState.update { it.copy(currentFolderId = folderId) }
+    }
+
+    fun closeFolder() = openFolder(null)
 
     fun createFolder(name: String) = viewModelScope.launch {
         repository.addFolder(name)

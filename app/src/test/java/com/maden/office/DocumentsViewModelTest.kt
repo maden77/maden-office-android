@@ -88,6 +88,15 @@ class DocumentsViewModelTest {
     }
 
     @Test
+    fun openFolder_setsActiveFolder() = runTest {
+        val vm = viewModel()
+        vm.openFolder(7L)
+        assertEquals(7L, vm.uiState.value.currentFolderId)
+        vm.closeFolder()
+        assertEquals(null, vm.uiState.value.currentFolderId)
+    }
+
+    @Test
     fun search_filtersByTitleOrContent() = runTest {
         val vm = viewModel()
         vm.addDocument("Laporan penjualan", "DOCX")
