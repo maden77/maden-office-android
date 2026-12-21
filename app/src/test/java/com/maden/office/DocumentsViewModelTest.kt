@@ -30,7 +30,7 @@ class DocumentsViewModelTest {
         override fun observeTrashed(): Flow<List<DocumentEntity>> = MutableStateFlow(emptyList())
 
         override suspend fun insert(document: DocumentEntity): Long {
-            items.value = items.value + document.copy(id = items.size.toLong() + 1)
+            items.value = items.value + document.copy(id = items.value.size.toLong() + 1)
             return items.value.last().id
         }
 
