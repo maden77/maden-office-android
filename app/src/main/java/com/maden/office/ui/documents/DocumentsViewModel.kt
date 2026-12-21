@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.maden.office.data.DocumentEntity
 import com.maden.office.data.DocumentRepository
+import com.maden.office.data.FolderEntity
 import com.maden.office.data.SheetCsv
 import com.maden.office.data.SlidesCodec
 import java.io.File
@@ -22,8 +23,13 @@ import kotlinx.coroutines.launch
 
 data class DocUiState(
     val items: List<DocumentEntity> = emptyList(),
+    val favorites: List<DocumentEntity> = emptyList(),
+    val trashed: List<DocumentEntity> = emptyList(),
+    val folders: List<FolderEntity> = emptyList(),
+    val currentFolderId: Long? = null,
     val selectedId: Long? = null,
-    val showAddDialog: Boolean = false
+    val showAddDialog: Boolean = false,
+    val showFolderDialog: Boolean = false
 )
 
 class DocumentsViewModel(private val repository: DocumentRepository) : ViewModel() {
@@ -36,43 +42,47 @@ class DocumentsViewModel(private val repository: DocumentRepository) : ViewModel
 
     val filteredItems: StateFlow<List<DocumentEntity>> =
         combine(_uiState, _query) { state, q ->
-            if (q.isBlank()) {
-                state.items
-            } else {
-                state.items.filter {
-                    it.title.contains(q, ignoreCase = true) ||
-                        it.content.contains(q, ignoreCase = true)
-                }
+            if (q.isBlank()) state.items
+            else state.items.filter {
+                it.title.contains(q, ignoreCase = true) ||
+                    it.content.contains(q, ignoreCase = true)
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
         viewModelScope.launch {
-            repository.documents.collect { list ->
+            repository.activeRoot().collect { list ->
                 _uiState.update { it.copy(items = list) }
             }
         }
+        viewModelScope.launch {
+            repository.favorites.collect { f -> _uiState.update { it.copy(favorites = f) } }
+        }
+        viewModelScope.launch {
+            repository.trashed.collect { t -> _uiState.update { it.copy(trashed = t) } }
+        }
+        viewModelScope.launch {
+            repository.folders.collect { f -> _uiState.update { it.copy(folders = f) } }
+        }
     }
 
-    fun setQuery(value: String) {
-        _query.value = value
-    }
+    fun setQuery(value: String) { _query.value = value }
 
     fun openAddDialog(show: Boolean) = _uiState.update { it.copy(showAddDialog = show) }
+    fun openFolderDialog(show: Boolean) = _uiState.update { it.copy(showFolderDialog = show) }
 
     fun addDocument(title: String, kind: String) = viewModelScope.launch {
-        repository.add(title.ifBlank { "Tanpa Judul" }, kind)
+        repository.add(title.ifBlank { "Tanpa Judul" }, kind, _uiState.value.currentFolderId)
         _uiState.update { it.copy(showAddDialog = false) }
     }
 
     fun importDocument(title: String, content: String, kind: String) = viewModelScope.launch {
-        val id = repository.add(title, kind)
+        val id = repository.add(title.ifBlank { "Tanpa Judul" }, kind, _uiState.value.currentFolderId)
         repository.updateContent(id, content)
         _uiState.update { it.copy(showAddDialog = false, selectedId = id) }
     }
 
     fun open(id: Long) = _uiState.update { it.copy(selectedId = id) }
-
     fun back() = _uiState.update { it.copy(selectedId = null) }
 
     fun updateContent(id: Long, content: String) = viewModelScope.launch {
@@ -80,23 +90,61 @@ class DocumentsViewModel(private val repository: DocumentRepository) : ViewModel
     }
 
     fun delete(document: DocumentEntity) = viewModelScope.launch {
-        repository.delete(document)
+        repository.trash(document)
         _uiState.update { it.copy(selectedId = null) }
     }
 
-    // ----- Spreadsheet (CSV) -----
+    // ----- Organisasi: folder, favorit, sampah, rename, duplikat -----
 
-    fun updateSheetCell(doc: DocumentEntity, row: Int, col: Int, value: String) =
-        viewModelScope.launch {
-            val rows = SheetCsv.parse(doc.content)
-            if (row in rows.indices && col in rows[row].indices) {
-                rows[row][col] = value
-                repository.updateContent(doc.id, SheetCsv.write(rows))
-            }
+    fun openFolder(folderId: Long?) = _uiState.update { it.copy(currentFolderId = folderId) }
+    fun closeFolder() = _uiState.update { it.copy(currentFolderId = null) }
+
+    fun createFolder(name: String) = viewModelScope.launch {
+        repository.addFolder(name)
+        _uiState.update { it.copy(showFolderDialog = false) }
+    }
+
+    fun deleteFolder(folder: FolderEntity) = viewModelScope.launch {
+        repository.deleteFolder(folder)
+        if (_uiState.value.currentFolderId == folder.id) closeFolder()
+    }
+
+    fun toggleFavorite(document: DocumentEntity) = viewModelScope.launch {
+        repository.setFavorite(document.id, !document.favorite)
+    }
+
+    fun duplicate(document: DocumentEntity) = viewModelScope.launch {
+        repository.duplicate(document)
+    }
+
+    fun rename(document: DocumentEntity, title: String) = viewModelScope.launch {
+        repository.rename(document.id, title.ifBlank { document.title })
+    }
+
+    fun moveToFolder(document: DocumentEntity, folderId: Long?) = viewModelScope.launch {
+        repository.moveToFolder(document.id, folderId)
+    }
+
+    fun restore(document: DocumentEntity) = viewModelScope.launch {
+        repository.restore(document)
+    }
+
+    fun purge(document: DocumentEntity) = viewModelScope.launch {
+        repository.purge(document)
+    }
+
+    // ----- Sheet CSV -----
+
+    fun updateSheetCell(doc: DocumentEntity, row: Int, col: Int, value: String) = viewModelScope.launch {
+        val rows = SheetCsv.parse(doc.content)
+        if (row in rows.indices && col in rows[row].indices) {
+            rows[row][col] = value
+            repository.updateContent(doc.id, SheetCsv.write(rows))
         }
+    }
 
     fun importSheet(title: String, csv: String) = viewModelScope.launch {
-        val id = repository.add(title, "SHEET")
+        val id = repository.add(title, "SHEET", _uiState.value.currentFolderId)
         repository.updateContent(
             id,
             csv.ifBlank { SheetCsv.write(List(SheetCsv.ROWS) { List(SheetCsv.COLS) { "" } }) }
@@ -107,13 +155,13 @@ class DocumentsViewModel(private val repository: DocumentRepository) : ViewModel
     // ----- Pembaca DOCX / XLSX ringan -----
 
     fun importOfficeText(kind: String, title: String, text: String) = viewModelScope.launch {
-        val id = repository.add(title, kind)
+        val id = repository.add(title, kind, _uiState.value.currentFolderId)
         repository.updateContent(id, text)
         _uiState.update { it.copy(showAddDialog = false, selectedId = id) }
     }
 
     fun importPdf(context: Context, uri: Uri, title: String) = viewModelScope.launch {
-        val id = repository.add(title, "PDF")
+        val id = repository.add(title, "PDF", _uiState.value.currentFolderId)
         val dir = File(context.filesDir, "pdf")
         dir.mkdirs()
         val dest = File(dir, "$id.pdf")
@@ -124,7 +172,7 @@ class DocumentsViewModel(private val repository: DocumentRepository) : ViewModel
         _uiState.update { it.copy(showAddDialog = false, selectedId = id) }
     }
 
-    // ----- Presentasi (slide) -----
+    // ----- Presentasi slide -----
 
     fun addSlide(doc: DocumentEntity) = viewModelScope.launch {
         val slides = SlidesCodec.parse(doc.content)
@@ -132,14 +180,13 @@ class DocumentsViewModel(private val repository: DocumentRepository) : ViewModel
         repository.updateContent(doc.id, SlidesCodec.write(slides))
     }
 
-    fun updateSlide(doc: DocumentEntity, index: Int, title: String, body: String) =
-        viewModelScope.launch {
-            val slides = SlidesCodec.parse(doc.content)
-            if (index in slides.indices) {
-                slides[index] = slides[index].copy(title = title, body = body)
-                repository.updateContent(doc.id, SlidesCodec.write(slides))
-            }
+    fun updateSlide(doc: DocumentEntity, index: Int, title: String, body: String) = viewModelScope.launch {
+        val slides = SlidesCodec.parse(doc.content)
+        if (index in slides.indices) {
+            slides[index] = slides[index].copy(title = title, body = body)
+            repository.updateContent(doc.id, SlidesCodec.write(slides))
         }
+    }
 
     fun deleteSlide(doc: DocumentEntity, index: Int) = viewModelScope.launch {
         val slides = SlidesCodec.parse(doc.content)

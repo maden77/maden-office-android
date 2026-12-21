@@ -21,6 +21,8 @@ class OfficeCodecsTest {
     fun sheet_numericSumCountsOnlyNumbers() {
         val rows = SheetCsv.parse("10,5\n3,teks\n")
         assertEquals(18.0, SheetCsv.numericSum(rows), 0.001)
+        assertEquals(3, SheetCsv.countNumbers(rows))
+        assertEquals(6.0, SheetCsv.numericAverage(rows), 0.001)
     }
 
     @Test

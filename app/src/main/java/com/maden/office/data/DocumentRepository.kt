@@ -2,22 +2,66 @@ package com.maden.office.data
 
 import kotlinx.coroutines.flow.Flow
 
-class DocumentRepository(private val dao: DocumentDao) {
+class DocumentRepository(
+    private val documentDao: DocumentDao,
+    private val folderDao: FolderDao
+) {
+    fun activeRoot(): Flow<List<DocumentEntity>> = documentDao.observeActive(null)
+    fun activeIn(folderId: Long?): Flow<List<DocumentEntity>> = documentDao.observeActive(folderId)
+    val favorites: Flow<List<DocumentEntity>> = documentDao.observeFavorites()
+    val trashed: Flow<List<DocumentEntity>> = documentDao.observeTrashed()
+    val folders: Flow<List<FolderEntity>> = folderDao.observeAll()
 
-    val documents: Flow<List<DocumentEntity>> = dao.observeAll()
+    private fun now() = System.currentTimeMillis()
 
-    suspend fun add(title: String, kind: String): Long =
-        dao.insert(
+    suspend fun add(title: String, kind: String, folderId: Long? = null): Long =
+        documentDao.insert(
             DocumentEntity(
                 title = title,
                 kind = kind,
-                updatedAt = System.currentTimeMillis()
+                folderId = folderId,
+                updatedAt = now()
+            )
+        )
+
+    suspend fun duplicate(source: DocumentEntity): Long =
+        documentDao.insert(
+            source.copy(
+                id = 0,
+                title = "${source.title} - salinan",
+                favorite = false,
+                trashedAt = null,
+                createdAt = now(),
+                updatedAt = now()
             )
         )
 
     suspend fun updateContent(id: Long, content: String) =
-        dao.updateContent(id, content, System.currentTimeMillis())
+        documentDao.updateContent(id, content, now())
 
-    suspend fun delete(document: DocumentEntity) =
-        dao.delete(document)
+    suspend fun rename(id: Long, title: String) =
+        documentDao.rename(id, title, now())
+
+    suspend fun setFavorite(id: Long, favorite: Boolean) =
+        documentDao.setFavorite(id, favorite, now())
+
+    suspend fun moveToFolder(id: Long, folderId: Long?) =
+        documentDao.moveToFolder(id, folderId, now())
+
+    suspend fun trash(document: DocumentEntity) =
+        documentDao.setTrashedAt(document.id, now())
+
+    suspend fun restore(document: DocumentEntity) =
+        documentDao.setTrashedAt(document.id, null)
+
+    suspend fun purge(document: DocumentEntity) =
+        documentDao.delete(document)
+
+    suspend fun addFolder(name: String): Long =
+        folderDao.insert(FolderEntity(name = name.trim()))
+
+    suspend fun deleteFolder(folder: FolderEntity) {
+        documentDao.moveToFolder(folder.id, null, now())
+        folderDao.delete(folder)
+    }
 }

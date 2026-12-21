@@ -26,8 +26,17 @@ object SheetCsv {
             }
         }
 
-    fun numericSum(rows: List<List<String>>): Double =
-        rows.flatten().mapNotNull { it.trim().toDoubleOrNull() }.sum()
+    private fun numbers(rows: List<List<String>>): List<Double> =
+        rows.flatten().mapNotNull { it.trim().toDoubleOrNull() }
+
+    fun numericSum(rows: List<List<String>>): Double = numbers(rows).sum()
+
+    fun countNumbers(rows: List<List<String>>): Int = numbers(rows).size
+
+    fun numericAverage(rows: List<List<String>>): Double {
+        val values = numbers(rows)
+        return if (values.isEmpty()) 0.0 else values.average()
+    }
 }
 
 /** Penyimpanan presentasi: satu blok slide = judul satu baris, lalu isi sampai penanda berikutnya. */

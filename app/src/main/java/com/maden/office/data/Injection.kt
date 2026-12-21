@@ -8,7 +8,7 @@ object Injection {
 
     fun init(context: Context) {
         if (::repository.isInitialized) return
-        val dao = AppDatabase.get(context.applicationContext).documentDao()
-        repository = DocumentRepository(dao)
+        val db = AppDatabase.get(context.applicationContext)
+        repository = DocumentRepository(db.documentDao(), db.folderDao())
     }
 }

@@ -21,28 +21,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.DriveFileMove
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Smartphone
-import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -78,10 +73,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.maden.office.data.DocumentEntity
+import com.maden.office.data.FolderEntity
 import com.maden.office.data.OfficeTextReader
 import com.maden.office.ui.theme.OnlyofficeBlue
 import com.maden.office.ui.theme.OnlyofficeOrange
@@ -109,6 +106,13 @@ fun DocumentsScreen(
     }
 }
 
+private data class MenuAction(
+    val label: String,
+    val icon: ImageVector? = null,
+    val danger: Boolean = false,
+    val onClick: () -> Unit
+)
+
 @Composable
 private fun HomeScreen(
     viewModel: DocumentsViewModel,
@@ -123,9 +127,9 @@ private fun HomeScreen(
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var chip by rememberSaveable { mutableStateOf("Semua") }
-    var grid by rememberSaveable { mutableStateOf(false) }
-    var menuFor by remember { mutableStateOf<DocumentEntity?>(null) }
     var pendingExport by remember { mutableStateOf<DocumentEntity?>(null) }
+    var renameDoc by remember { mutableStateOf<DocumentEntity?>(null) }
+    var moveDoc by remember { mutableStateOf<DocumentEntity?>(null) }
 
     val openFileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -157,42 +161,28 @@ private fun HomeScreen(
     ) { uri ->
         pendingExport?.let { doc ->
             if (uri != null) {
-                context.contentResolver.openOutputStream(uri)?.use { output ->
-                    output.bufferedWriter().write(doc.content)
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.bufferedWriter().write(doc.content)
                 }
             }
         }
         pendingExport = null
     }
 
-    val shown = items.filter { chip == "Semua" || it.kind.equals(chip, ignoreCase = true) }
+    val shown = items.filter { chip == "Semua" || it.kind.equals(chip, true) }
+    val rootDocs = state.items.filter { it.folderId == null }
+    val folderDocs = state.items.filter { it.folderId == state.currentFolderId }
 
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             NavigationBar(containerColor = OnlyofficeBlue) {
-                NavigationBarItem(
-                    selected = tab == 0,
-                    onClick = { tab = 0 },
-                    icon = { Icon(Icons.Filled.History, null) },
-                    label = { Text("Terbaru") },
-                    colors = navColors()
-                )
-                NavigationBarItem(
-                    selected = tab == 1,
-                    onClick = { tab = 1 },
-                    icon = { Icon(Icons.Filled.Smartphone, null) },
-                    label = { Text("Perangkat") },
-                    colors = navColors()
-                )
-                NavigationBarItem(
-                    selected = tab == 2,
-                    onClick = { tab = 2 },
-                    icon = { Icon(Icons.Filled.Settings, null) },
-                    label = { Text("Pengaturan") },
-                    colors = navColors()
-                )
+                NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Filled.History, null) }, { Text("Terbaru") }, navColors())
+                NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Filled.Folder, null) }, { Text("Folder") }, navColors())
+                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Filled.Star, null) }, { Text("Favorit") }, navColors())
+                NavigationBarItem(tab == 3, { tab = 3 }, { Icon(Icons.Filled.Delete, null) }, { Text("Sampah") }, navColors())
+                NavigationBarItem(tab == 4, { tab = 4 }, { Icon(Icons.Filled.Settings, null) }, { Text("Pengaturan") }, navColors())
             }
         },
         floatingActionButton = {
@@ -215,50 +205,94 @@ private fun HomeScreen(
                 onQuery = viewModel::setQuery,
                 chip = chip,
                 onChip = { chip = it },
-                grid = grid,
-                onToggleGrid = { grid = !grid },
+                onCreateFolder = { viewModel.openFolderDialog(true) },
                 onOpenFile = {
                     openFileLauncher.launch(
                         arrayOf(
                             "text/plain", "text/markdown", "text/csv", "application/pdf",
                             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                            "*/*"
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "*/*"
                         )
                     )
                 }
             )
 
             when (tab) {
-                2 -> SettingsPanel(
+                1 -> FolderBrowser(
+                    folders = state.folders,
+                    rootDocs = rootDocs,
+                    folderDocs = folderDocs,
+                    currentFolderId = state.currentFolderId,
+                    onOpenFolder = viewModel::openFolder,
+                    onCloseFolder = viewModel::closeFolder,
+                    onDeleteFolder = viewModel::deleteFolder,
+                    onOpen = { viewModel.open(it.id) },
+                    actions = { doc ->
+                        activeActions(
+                            doc = doc,
+                            onOpen = { viewModel.open(doc.id) },
+                            onToggleFav = { viewModel.toggleFavorite(doc) },
+                            onShare = { shareDoc(context, doc) },
+                            onExport = { pendingExport = doc; exportLauncher.launch("${doc.title}.txt") },
+                            onTrash = { viewModel.delete(doc) },
+                            onRename = { renameDoc = doc },
+                            onDuplicate = { viewModel.duplicate(doc) },
+                            onMove = { moveDoc = doc }
+                        )
+                    }
+                )
+                2 -> SimpleList(
+                    title = "Favorit",
+                    docs = state.favorites,
+                    emptyText = "Belum ada dokumen berbintang. Tekan bintang pada daftar dokumen.",
+                    onOpen = { viewModel.open(it.id) },
+                    actions = { doc ->
+                        listOf(
+                            MenuAction("Buka") { viewModel.open(doc.id) },
+                            MenuAction("Hapus bintang", Icons.Filled.Star) { viewModel.toggleFavorite(doc) },
+                            MenuAction("Pindah ke Sampah", Icons.Filled.Delete, danger = true) { viewModel.delete(doc) }
+                        )
+                    }
+                )
+                3 -> SimpleList(
+                    title = "Sampah",
+                    docs = state.trashed,
+                    emptyText = "Sampah kosong. Dokumen yang dihapus ada di sini.",
+                    onOpen = {},
+                    actions = { doc ->
+                        listOf(
+                            MenuAction("Pulihkan", Icons.Filled.CreateNewFolder) { viewModel.restore(doc) },
+                            MenuAction("Hapus permanen", Icons.Filled.Delete, danger = true) { viewModel.purge(doc) }
+                        )
+                    }
+                )
+                4 -> SettingsPanel(
                     darkTheme = darkTheme,
                     onToggleDark = onToggleDark,
                     docCount = state.items.size,
+                    folderCount = state.folders.size,
                     onOpenFile = {
-                        openFileLauncher.launch(
-                        arrayOf(
-                            "text/plain", "text/markdown", "text/csv", "application/pdf",
-                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                            "*/*"
-                        )
-                    )
+                        openFileLauncher.launch(arrayOf("text/plain", "text/csv", "application/pdf", "*/*"))
                     }
                 )
-                else -> DocumentBody(
-                    items = shown,
-                    query = query,
-                    grid = grid,
-                    menuFor = menuFor,
-                    onMenuChange = { menuFor = it },
+                else -> SimpleList(
+                    title = "Terbaru",
+                    docs = shown,
+                    emptyText = if (query.isBlank()) "Belum ada dokumen. Tekan tombol oranye “Baru”." else "Tidak ada hasil untuk \"$query\".",
                     onOpen = { viewModel.open(it.id) },
-                    onShare = { shareDoc(context, it) },
-                    onExport = { doc ->
-                        pendingExport = doc
-                        exportLauncher.launch("${doc.title}.txt")
-                    },
-                    onDelete = { viewModel.delete(it) },
-                    onNew = { viewModel.openAddDialog(true) }
+                    actions = { doc ->
+                        activeActions(
+                            doc = doc,
+                            onOpen = { viewModel.open(doc.id) },
+                            onToggleFav = { viewModel.toggleFavorite(doc) },
+                            onShare = { shareDoc(context, doc) },
+                            onExport = { pendingExport = doc; exportLauncher.launch("${doc.title}.txt") },
+                            onTrash = { viewModel.delete(doc) },
+                            onRename = { renameDoc = doc },
+                            onDuplicate = { viewModel.duplicate(doc) },
+                            onMove = { moveDoc = doc }
+                        )
+                    }
                 )
             }
         }
@@ -270,7 +304,52 @@ private fun HomeScreen(
             onAdd = { title, kind -> viewModel.addDocument(title, kind) }
         )
     }
+    if (state.showFolderDialog) {
+        FolderNameDialog(
+            onDismiss = { viewModel.openFolderDialog(false) },
+            onCreate = { viewModel.createFolder(it) }
+        )
+    }
+    renameDoc?.let { doc ->
+        RenameDialog(
+            initial = doc.title,
+            onDismiss = { renameDoc = null },
+            onRename = { viewModel.rename(doc, it); renameDoc = null }
+        )
+    }
+    moveDoc?.let { doc ->
+        MoveDialog(
+            folders = state.folders,
+            currentFolderId = doc.folderId,
+            onDismiss = { moveDoc = null },
+            onPick = { folderId -> viewModel.moveToFolder(doc, folderId); moveDoc = null }
+        )
+    }
 }
+
+private fun activeActions(
+    doc: DocumentEntity,
+    onOpen: () -> Unit,
+    onToggleFav: () -> Unit,
+    onShare: () -> Unit,
+    onExport: () -> Unit,
+    onTrash: () -> Unit,
+    onRename: () -> Unit,
+    onDuplicate: () -> Unit,
+    onMove: () -> Unit
+) = listOf(
+    MenuAction("Buka") { onOpen() },
+    MenuAction(
+        if (doc.favorite) "Hapus bintang" else "Tandai favorit",
+        Icons.Filled.Star
+    ) { onToggleFav() },
+    MenuAction("Bagikan") { onShare() },
+    MenuAction("Simpan .txt", Icons.Filled.Save) { onExport() },
+    MenuAction("Duplikat", Icons.Filled.ContentCopy) { onDuplicate() },
+    MenuAction("Ganti nama", Icons.Filled.Edit) { onRename() },
+    MenuAction("Pindah ke folder", Icons.Filled.DriveFileMove) { onMove() },
+    MenuAction("Pindah ke Sampah", Icons.Filled.Delete, danger = true) { onTrash() }
+)
 
 @Composable
 private fun navColors() = NavigationBarItemDefaults.colors(
@@ -289,8 +368,7 @@ private fun Header(
     onQuery: (String) -> Unit,
     chip: String,
     onChip: (String) -> Unit,
-    grid: Boolean,
-    onToggleGrid: () -> Unit,
+    onCreateFolder: () -> Unit,
     onOpenFile: () -> Unit
 ) {
     Column(
@@ -301,28 +379,18 @@ private fun Header(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier
-                    .size(52.dp)
-                    .clip(CircleShape)
-                    .background(OnlyofficeOrange),
+                Modifier.size(52.dp).clip(CircleShape).background(OnlyofficeOrange),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.Description, null, tint = Color.White)
+                Icon(Icons.Filled.Star, null, tint = Color.White)
             }
             Spacer(Modifier.width(14.dp))
-            Column {
-                Text(
-                    "Halo, Maden",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-                Text(
-                    todayLabel(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.85f)
-                )
+            Column(Modifier.weight(1f)) {
+                Text("Halo, Maden", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(todayLabel(), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
             }
+            IconButton(onCreateFolder) { Icon(Icons.Filled.CreateNewFolder, "Folder baru", tint = Color.White) }
+            IconButton(onOpenFile) { Icon(Icons.Filled.FolderOpen, "Buka file", tint = Color.White) }
         }
 
         Spacer(Modifier.height(16.dp))
@@ -333,24 +401,12 @@ private fun Header(
         }
 
         Spacer(Modifier.height(16.dp))
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = Color.White,
-            tonalElevation = 2.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        Surface(shape = MaterialTheme.shapes.large, color = Color.White, tonalElevation = 2.dp) {
             OutlinedTextField(
                 value = query,
                 onValueChange = onQuery,
                 leadingIcon = { Icon(Icons.Filled.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { onQuery("") }) {
-                            Icon(Icons.Filled.Clear, "Bersihkan")
-                        }
-                    }
-                },
-                placeholder = { Text("Cari judul atau isi dokumen", style = MaterialTheme.typography.bodyMedium) },
+                placeholder = { Text("Cari judul atau isi dokumen") },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color.Transparent,
@@ -363,11 +419,8 @@ private fun Header(
         }
 
         Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf("Semua", "DOCX", "XLSX", "PPTX", "PDF", "TXT").forEach { k ->
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Semua", "DOCX", "XLSX", "PPTX", "PDF", "SHEET", "SLIDE", "TXT").forEach { k ->
                 FilterChip(
                     selected = chip == k,
                     onClick = { onChip(k) },
@@ -381,33 +434,12 @@ private fun Header(
                 )
             }
         }
-
-        Spacer(Modifier.height(8.dp))
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("Terbaru", style = MaterialTheme.typography.titleSmall, color = Color.White)
-            IconButton(onClick = onToggleGrid) {
-                Icon(
-                    if (grid) Icons.Filled.ViewList else Icons.Filled.GridView,
-                    "Ubah tampilan",
-                    tint = Color.White
-                )
-            }
-        }
     }
 }
 
 @Composable
 private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        color = Color.White.copy(alpha = 0.14f),
-        contentColor = Color.White
-    ) {
+    Surface(modifier, shape = MaterialTheme.shapes.medium, color = Color.White.copy(alpha = 0.14f), contentColor = Color.White) {
         Column(Modifier.padding(12.dp)) {
             Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
@@ -416,194 +448,130 @@ private fun StatCard(label: String, value: String, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun DocumentBody(
-    items: List<DocumentEntity>,
-    query: String,
-    grid: Boolean,
-    menuFor: DocumentEntity?,
-    onMenuChange: (DocumentEntity?) -> Unit,
+private fun FolderBrowser(
+    folders: List<FolderEntity>,
+    rootDocs: List<DocumentEntity>,
+    folderDocs: List<DocumentEntity>,
+    currentFolderId: Long?,
+    onOpenFolder: (Long?) -> Unit,
+    onCloseFolder: () -> Unit,
+    onDeleteFolder: (FolderEntity) -> Unit,
     onOpen: (DocumentEntity) -> Unit,
-    onShare: (DocumentEntity) -> Unit,
-    onExport: (DocumentEntity) -> Unit,
-    onDelete: (DocumentEntity) -> Unit,
-    onNew: () -> Unit
+    actions: (DocumentEntity) -> List<MenuAction>
 ) {
-    if (items.isEmpty()) {
-        Column(
-            Modifier.fillMaxSize().padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Box(
-                Modifier.size(116.dp).clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Filled.Description, null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(56.dp)
-                )
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (currentFolderId == null) {
+            item { SectionLabel("Folder (${folders.size})") }
+            items(folders, key = { it.id }) { folder ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Folder, null, tint = OnlyofficeBlue)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(folder.name, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "${folderDocsIn(folders, folder, rootDocs + folderDocs)} dokumen",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = { onDeleteFolder(folder) }) {
+                            Icon(Icons.Filled.Delete, "Hapus folder", tint = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
             }
-            Spacer(Modifier.height(18.dp))
-            Text(
-                if (query.isBlank()) "Belum ada dokumen" else "Tidak ada hasil",
-                style = MaterialTheme.typography.titleMedium
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                if (query.isBlank()) "Tekan tombol oranye “Baru” atau ikon folder untuk membuka file .txt / .md."
-                else "Coba kata kunci lain atau filter format yang berbeda.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(18.dp))
-            OutlinedButton(onClick = onNew) {
-                Icon(Icons.Filled.Add, null)
-                Spacer(Modifier.width(8.dp))
-                Text("Buat dokumen")
+            item { SectionLabel("Dokumen tanpa folder") }
+            val docs = rootDocs
+            if (docs.isEmpty()) {
+                item { EmptyNote("Belum ada dokumen di root.") }
             }
-        }
-        return
-    }
-
-    if (!grid) {
-        LazyColumn(
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            items(items, key = { it.id }) { doc ->
-                DocumentRow(
-                    doc = doc,
-                    menuOpen = menuFor?.id == doc.id,
-                    onMenuChange = onMenuChange,
-                    onOpen = { onOpen(doc) },
-                    onShare = { onShare(doc) },
-                    onExport = { onExport(doc) },
-                    onDelete = { onDelete(doc) }
-                )
+            items(docs, key = { it.id }) { doc -> DocRow(doc, actions(doc), onOpen) }
+        } else {
+            item {
+                TextButton(onClick = onCloseFolder) {
+                    Icon(Icons.Filled.Folder, null); Spacer(Modifier.width(6.dp)); Text("← Semua folder")
+                }
             }
-        }
-    } else {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            gridItems(items, key = { it.id }) { doc ->
-                GridCard(
-                    doc = doc,
-                    menuOpen = menuFor?.id == doc.id,
-                    onMenuChange = onMenuChange,
-                    onOpen = { onOpen(doc) },
-                    onShare = { onShare(doc) },
-                    onExport = { onExport(doc) },
-                    onDelete = { onDelete(doc) }
-                )
+            if (folderDocs.isEmpty()) {
+                item { EmptyNote("Folder ini kosong. Tekan “Baru” untuk membuat dokumen.") }
             }
+            items(folderDocs, key = { it.id }) { doc -> DocRow(doc, actions(doc), onOpen) }
         }
     }
 }
 
+private fun folderDocsIn(folders: List<FolderEntity>, folder: FolderEntity, docs: List<DocumentEntity>) =
+    docs.count { it.folderId == folder.id }
+
 @Composable
-private fun DocumentRow(
+private fun SimpleList(
+    title: String,
+    docs: List<DocumentEntity>,
+    emptyText: String,
+    onOpen: (DocumentEntity) -> Unit,
+    actions: (DocumentEntity) -> List<MenuAction>
+) {
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { SectionLabel("$title (${docs.size})") }
+        if (docs.isEmpty()) {
+            item { EmptyNote(emptyText) }
+        }
+        items(docs, key = { it.id }) { doc -> DocRow(doc, actions(doc), { onOpen(doc) }) }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun EmptyNote(text: String) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Text(text, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun DocRow(
     doc: DocumentEntity,
-    menuOpen: Boolean,
-    onMenuChange: (DocumentEntity?) -> Unit,
-    onOpen: () -> Unit,
-    onShare: () -> Unit,
-    onExport: () -> Unit,
-    onDelete: () -> Unit
+    actions: List<MenuAction>,
+    onOpen: () -> Unit
 ) {
     Card(
         onClick = onOpen,
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth()
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Row(
-            Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FileBadge(doc.kind)
             Column(Modifier.weight(1f)) {
                 Text(doc.title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "${doc.updatedAt.formatDateTime()} · ${doc.kind}",
+                    "${doc.kind} · ${doc.updatedAt.formatDateTime()}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
             }
-            RowMenu(menuOpen, onMenuChange, doc, onShare, onExport, onDelete)
-        }
-    }
-}
-
-@Composable
-private fun GridCard(
-    doc: DocumentEntity,
-    menuOpen: Boolean,
-    onMenuChange: (DocumentEntity?) -> Unit,
-    onOpen: () -> Unit,
-    onShare: () -> Unit,
-    onExport: () -> Unit,
-    onDelete: () -> Unit
-) {
-    Card(
-        onClick = onOpen,
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FileBadge(doc.kind)
-                RowMenu(menuOpen, onMenuChange, doc, onShare, onExport, onDelete, compact = true)
+            Box {
+                var menuOpen by remember { mutableStateOf(false) }
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Filled.MoreVert, "Lainnya", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    actions.forEach { action ->
+                        DropdownMenuItem(
+                            text = { Text(action.label, color = if (action.danger) MaterialTheme.colorScheme.error else Color.Unspecified) },
+                            leadingIcon = action.icon?.let { { Icon(it, null) } },
+                            onClick = { menuOpen = false; action.onClick() }
+                        )
+                    }
+                }
             }
-            Spacer(Modifier.height(12.dp))
-            Text(doc.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                doc.updatedAt.formatDateTime(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun RowMenu(
-    menuOpen: Boolean,
-    onMenuChange: (DocumentEntity?) -> Unit,
-    doc: DocumentEntity,
-    onShare: () -> Unit,
-    onExport: () -> Unit,
-    onDelete: () -> Unit,
-    compact: Boolean = false
-) {
-    Box {
-        IconButton(onClick = { onMenuChange(doc) }) {
-            Icon(Icons.Filled.MoreVert, "Lainnya", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenuChange(null) }) {
-            DropdownMenuItem(text = { Text("Bagikan") }, leadingIcon = { Icon(Icons.Filled.Share, null) }, onClick = { onMenuChange(null); onShare() })
-            DropdownMenuItem(text = { Text("Simpan .txt") }, leadingIcon = { Icon(Icons.Filled.Save, null) }, onClick = { onMenuChange(null); onExport() })
-            DropdownMenuItem(
-                text = { Text("Hapus", color = MaterialTheme.colorScheme.error) },
-                leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                onClick = { onMenuChange(null); onDelete() }
-            )
         }
     }
 }
@@ -619,10 +587,7 @@ private fun FileBadge(kind: String) {
         "SLIDE" -> Color(0xFF7B3FB9) to "L"
         else -> Color(0xFF5A6B7B) to "T"
     }
-    Box(
-        Modifier.size(42.dp).background(background, MaterialTheme.shapes.small),
-        contentAlignment = Alignment.Center
-    ) {
+    Box(Modifier.size(42.dp).background(background, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
         Text(letter, color = Color.White, fontWeight = FontWeight.Bold)
     }
 }
@@ -632,43 +597,28 @@ private fun SettingsPanel(
     darkTheme: Boolean,
     onToggleDark: () -> Unit,
     docCount: Int,
+    folderCount: Int,
     onOpenFile: () -> Unit
 ) {
-    Column(
-        Modifier.fillMaxSize().padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Pengaturan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Card {
+            Column(Modifier.padding(16.dp), verticalArrangement.spacedBy(6.dp)) {
                 Text("Maden Office", fontWeight = FontWeight.SemiBold)
-                Text("Versi 1.0.0 · $docCount dokumen tersimpan lokal", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("$docCount dokumen · $folderCount folder tersimpan lokal", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Row(
-                Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.DarkMode, null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("Mode gelap", style = MaterialTheme.typography.titleSmall)
-                        Text("Tema malam yang nyaman dibaca", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+        Card {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Mode gelap", style = MaterialTheme.typography.titleSmall)
                 Switch(checked = darkTheme, onCheckedChange = { onToggleDark() })
             }
         }
         OutlinedButton(onClick = onOpenFile, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Filled.FolderOpen, null)
-            Spacer(Modifier.width(8.dp))
-            Text("Buka file .txt / .md")
+            Icon(Icons.Filled.Edit, null); Spacer(Modifier.width(8.dp)); Text("Buka file .txt / .csv / .pdf")
         }
         Text(
-            "APK debug dan AAB rilis dibangun otomatis oleh GitHub Actions. Tambahkan keystore di repository Secrets untuk menandatangani AAB produksi Play Store.",
+            "APK debug dan AAB rilis dibangun oleh GitHub Actions. AAB produksi perlu keystore di repository Secrets.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -676,31 +626,18 @@ private fun SettingsPanel(
 }
 
 @Composable
-private fun AddDocumentDialog(
-    onDismiss: () -> Unit,
-    onAdd: (String, String) -> Unit
-) {
+private fun AddDocumentDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Unit) {
     var title by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf("DOCX") }
     val kinds = listOf("DOCX", "XLSX", "PPTX", "PDF", "SHEET", "SLIDE")
-
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Dokumen Baru") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Judul") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                OutlinedTextField(title, { title = it }, label = { Text("Judul") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Text("Jenis dokumen", style = MaterialTheme.typography.bodySmall)
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     kinds.forEach { k ->
                         FilterChip(
                             selected = kind == k,
@@ -716,122 +653,58 @@ private fun AddDocumentDialog(
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = { onAdd(title.ifBlank { "Tanpa Judul" }, kind) }) {
-                Text("Buat", color = OnlyofficeBlue, fontWeight = FontWeight.SemiBold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
-        }
+        confirmButton = { TextButton(onClick = { onAdd(title.ifBlank { "Tanpa Judul" }, kind) }) { Text("Buat", color = OnlyofficeBlue, fontWeight = FontWeight.SemiBold) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
     )
 }
 
 @Composable
-private fun DocumentDetailScreen(
-    doc: DocumentEntity,
-    viewModel: DocumentsViewModel,
-    modifier: Modifier = Modifier
+private fun FolderNameDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Folder Baru") },
+        text = { OutlinedTextField(name, { name = it }, label = { Text("Nama folder") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+        confirmButton = { TextButton(onClick = { onCreate(name) }) { Text("Buat") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+    )
+}
+
+@Composable
+private fun RenameDialog(initial: String, onDismiss: () -> Unit, onRename: (String) -> Unit) {
+    var name by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Ganti Nama") },
+        text = { OutlinedTextField(name, { name = it }, label = { Text("Judul baru") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+        confirmButton = { TextButton(onClick = { onRename(name) }) { Text("Simpan") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+    )
+}
+
+@Composable
+private fun MoveDialog(
+    folders: List<FolderEntity>,
+    currentFolderId: Long?,
+    onDismiss: () -> Unit,
+    onPick: (Long?) -> Unit
 ) {
-    val context = LocalContext.current
-    var pendingExport by remember { mutableStateOf<DocumentEntity?>(null) }
-
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("text/plain")
-    ) { uri ->
-        pendingExport?.let { current ->
-            if (uri != null) {
-                context.contentResolver.openOutputStream(uri)?.use { output ->
-                    output.bufferedWriter().write(current.content)
-                }
-            }
-        }
-        pendingExport = null
-    }
-
-    Scaffold(modifier = modifier, containerColor = MaterialTheme.colorScheme.background) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(OnlyofficeBlue, OnlyofficeTeal)))
-                    .padding(16.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = viewModel::back) {
-                        Icon(Icons.Filled.ArrowBack, "Kembali", tint = Color.White)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(doc.title, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1)
-                        Text(
-                            "${doc.kind} · diubah ${doc.updatedAt.formatDateTime()}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.85f)
-                        )
-                    }
-                    IconButton(onClick = { shareDoc(context, doc) }) {
-                        Icon(Icons.Filled.Share, "Bagikan", tint = Color.White)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Pindahkan ke Folder") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { onPick(null) }) { Text("Tanpa folder" + if (currentFolderId == null) " ✓" else "") }
+                folders.forEach { folder ->
+                    TextButton(onClick = { onPick(folder.id) }) {
+                        Icon(Icons.Filled.Folder, null); Spacer(Modifier.width(8.dp))
+                        Text(folder.name + if (folder.id == currentFolderId) " ✓" else "")
                     }
                 }
             }
-
-            Column(
-                Modifier.fillMaxSize().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 1.dp,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    OutlinedTextField(
-                        value = doc.content,
-                        onValueChange = { viewModel.updateContent(doc.id, it) },
-                        label = { Text("Isi dokumen") },
-                        minLines = 10,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                        ),
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            pendingExport = doc
-                            exportLauncher.launch("${doc.title}.txt")
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Filled.Save, null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Simpan .txt")
-                    }
-                    OutlinedButton(
-                        onClick = { shareDoc(context, doc) },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Filled.Share, null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Bagikan")
-                    }
-                }
-                TextButton(
-                    onClick = { viewModel.delete(doc) },
-                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Filled.Delete, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Hapus dokumen")
-                }
-            }
-        }
-    }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Tutup") } }
+    )
 }
 
 private fun shareDoc(context: Context, doc: DocumentEntity) {
@@ -850,9 +723,7 @@ private fun displayName(uri: Uri, context: Context): String {
     var name = "dokumen.txt"
     context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
         val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-        if (cursor.moveToFirst() && index >= 0) {
-            name = cursor.getString(index)
-        }
+        if (cursor.moveToFirst() && index >= 0) name = cursor.getString(index)
     }
     return name
 }

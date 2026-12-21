@@ -24,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -123,12 +124,22 @@ fun SheetEditorScreen(doc: DocumentEntity, viewModel: DocumentsViewModel, modifi
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    "Total nilai angka: " + String.format(Locale("id"), "%.2f", SheetCsv.numericSum(rows)),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SheetStat("Jumlah angka", SheetCsv.countNumbers(rows).toString())
+                    SheetStat("Total", String.format(Locale("id"), "%.2f", SheetCsv.numericSum(rows)))
+                    SheetStat("Rata-rata", String.format(Locale("id"), "%.2f", SheetCsv.numericAverage(rows)))
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun SheetStat(label: String, value: String) {
+    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceVariant) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(value, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
