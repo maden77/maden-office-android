@@ -14,9 +14,33 @@ push ke `main`.
 ## Fitur saat ini
 
 - Buat dokumen baru (judul + jenis DOCX / XLSX / PPTX / PDF) lewat dialog
-- Buka dokumen dari daftar, isi/ubah teks, tersimpan otomatis ke Room
-- Hapus dokumen
-- Navigasi list ↔ detail lewat state ViewModel (tanpa library navigasi tambahan)
+- Buka file `.txt` / `.md` lewat Storage Access Framework
+- Isi dokumen, tersimpan otomatis ke Room; ekspor sebagai `.txt` dan bagikan (share sheet)
+- Pencarian realtime pada judul & isi; kartu menampilkan jenis + waktu terakhir diubah
+- Hapus dokumen; navigasi list ↔ detail lewat state ViewModel
+
+## Menandatangani AAB untuk Play Store
+
+Tanpa secret, `bundleRelease` memakai tanda tangan debug agar pipeline selalu hijau.
+Untuk AAB produksi:
+
+1. Buat keystore sekali:
+
+```bash
+keytool -genkeypair -alias maden -keyalg RSA -keysize 2048 \
+  -validity 10000 -keystore release-signing.jks
+```
+
+2. Simpan Secrets di repo (Settings → Secrets and variables → Actions):
+
+| Secret | Isi |
+| --- | --- |
+| `KEYSTORE_BASE64` | `base64 -w0 release-signing.jks` |
+| `KEYSTORE_PASSWORD` | password keystore |
+| `KEY_ALIAS` | `maden` |
+| `KEY_PASSWORD` | password key |
+
+Langkah workflow `Prepare release keystore` otomatis menandatangani `app-release.aab`.
 
 ## Struktur
 
@@ -47,9 +71,4 @@ Workflow `.github/workflows/android.yml` (job: *Test · Debug APK · Release AAB
 
 1. `testDebugUnitTest`
 2. `assembleDebug` → artifact `debug-apk`
-3. `bundleRelease` → artifact `release-aab`
-
-> Catatan: AAB yang dihasilkan belum ditandatangani untuk Play Store. Saat siap
-> upload ke Google Play, tambahkan keystore sebagai Secrets
-> (`KEYSTORE_FILE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`)
-> dan konfigurasi signing di `app/build.gradle.kts`.
+3. `bundleRelease` → artifact `release-aab` (lihat bagian penandatanganan di atas)

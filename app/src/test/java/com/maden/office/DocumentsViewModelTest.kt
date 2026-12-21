@@ -45,4 +45,25 @@ class DocumentsViewModelTest {
 
         assertEquals(1, viewModel.uiState.value.items.size)
     }
+
+    @Test
+    fun search_filtersByTitleOrContent() = runTest {
+        val viewModel = DocumentsViewModel(DocumentRepository(FakeDocumentDao()))
+
+        viewModel.addDocument("Laporan penjualan", "DOCX")
+        viewModel.addDocument("Catatan harian", "PDF")
+        viewModel.setQuery("lap")
+
+        assertEquals(1, viewModel.filteredItems.value.size)
+    }
+
+    @Test
+    fun importDocument_addsContentAndSelectsIt() = runTest {
+        val viewModel = DocumentsViewModel(DocumentRepository(FakeDocumentDao()))
+
+        viewModel.importDocument("catatan", "isi rahasia", "TXT")
+
+        assertEquals(1, viewModel.uiState.value.items.size)
+        assertEquals("isi rahasia", viewModel.uiState.value.items.first().content)
+    }
 }

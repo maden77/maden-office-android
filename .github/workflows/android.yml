@@ -39,6 +39,26 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug --stacktrace
 
+      - name: Prepare release keystore (optional)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Tidak ada secret KEYSTORE_BASE64; AAB rilis ditandatangani debug."
+            exit 0
+          fi
+          cd app
+          echo "$KEYSTORE_BASE64" | base64 -d > release-signing.jks
+          cat > release-signing.properties <<EOF
+          storeFile=release-signing.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+
       - name: Build release AAB
         run: gradle bundleRelease --stacktrace
 
