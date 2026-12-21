@@ -6,8 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.maden.office.data.DocumentEntity
 import com.maden.office.data.DocumentRepository
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.asStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
