@@ -26,7 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bug
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
@@ -646,7 +645,7 @@ private fun SettingsPanel(
             Icon(Icons.Filled.Edit, null); Spacer(Modifier.width(8.dp)); Text("Buka file .txt / .csv / .pdf")
         }
         OutlinedButton(onClick = onSendCrashLog, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Filled.Bug, null); Spacer(Modifier.width(8.dp)); Text("Kirim log crash terakhir")
+            Icon(Icons.Filled.Settings, null); Spacer(Modifier.width(8.dp)); Text("Kirim log crash terakhir")
         }
         Text(
             "APK debug dan AAB rilis dibangun oleh GitHub Actions. AAB produksi perlu keystore di repository Secrets.",
