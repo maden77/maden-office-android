@@ -82,6 +82,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.maden.office.data.DocumentEntity
+import com.maden.office.data.OfficeTextReader
 import com.maden.office.ui.theme.OnlyofficeBlue
 import com.maden.office.ui.theme.OnlyofficeOrange
 import com.maden.office.ui.theme.OnlyofficeTeal
@@ -99,10 +100,12 @@ fun DocumentsScreen(
     val state by viewModel.uiState.collectAsState()
     val selected = state.items.firstOrNull { it.id == state.selectedId }
 
-    if (selected == null) {
-        HomeScreen(viewModel, darkTheme, onToggleDark, modifier)
-    } else {
-        DocumentDetailScreen(selected, viewModel, modifier)
+    when {
+        selected == null -> HomeScreen(viewModel, darkTheme, onToggleDark, modifier)
+        selected.kind == "SHEET" -> SheetEditorScreen(selected, viewModel, modifier)
+        selected.kind == "SLIDE" -> SlidesScreen(selected, viewModel, modifier)
+        selected.kind == "PDF" -> PdfViewerScreen(selected.content, viewModel::back, modifier)
+        else -> DocumentDetailScreen(selected, viewModel, modifier)
     }
 }
 
@@ -128,11 +131,24 @@ private fun HomeScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            val text = context.contentResolver.openInputStream(uri)?.use { input ->
-                input.bufferedReader().readText()
-            }.orEmpty()
-            val name = displayName(uri, context)
-            viewModel.importDocument(name.substringBeforeLast('.'), text, "TXT")
+            val mime = context.contentResolver.getType(uri)
+            val title = displayName(uri, context).substringBeforeLast('.')
+            when {
+                mime == "application/pdf" -> viewModel.importPdf(context, uri, title)
+                mime == "text/csv" || mime?.endsWith("csv", true) == true ->
+                    viewModel.importSheet(title, openText(uri, context))
+                mime?.contains("wordprocessingml", true) == true -> {
+                    val text = context.contentResolver.openInputStream(uri)
+                        ?.use { OfficeTextReader.readDocx(it) }.orEmpty()
+                    viewModel.importOfficeText("DOCX", title, text)
+                }
+                mime?.contains("spreadsheetml", true) == true -> {
+                    val text = context.contentResolver.openInputStream(uri)
+                        ?.use { OfficeTextReader.readXlsx(it) }.orEmpty()
+                    viewModel.importOfficeText("XLSX", title, text)
+                }
+                else -> viewModel.importDocument(title, openText(uri, context), "TXT")
+            }
         }
     }
 
@@ -202,7 +218,14 @@ private fun HomeScreen(
                 grid = grid,
                 onToggleGrid = { grid = !grid },
                 onOpenFile = {
-                    openFileLauncher.launch(arrayOf("text/plain", "text/markdown", "*/*"))
+                    openFileLauncher.launch(
+                        arrayOf(
+                            "text/plain", "text/markdown", "text/csv", "application/pdf",
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            "*/*"
+                        )
+                    )
                 }
             )
 
@@ -212,7 +235,14 @@ private fun HomeScreen(
                     onToggleDark = onToggleDark,
                     docCount = state.items.size,
                     onOpenFile = {
-                        openFileLauncher.launch(arrayOf("text/plain", "text/markdown", "*/*"))
+                        openFileLauncher.launch(
+                        arrayOf(
+                            "text/plain", "text/markdown", "text/csv", "application/pdf",
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            "*/*"
+                        )
+                    )
                     }
                 )
                 else -> DocumentBody(
@@ -585,6 +615,8 @@ private fun FileBadge(kind: String) {
         "XLSX" -> Color(0xFF217346) to "X"
         "PPTX" -> Color(0xFFD24726) to "P"
         "PDF" -> Color(0xFFC0392B) to "F"
+        "SHEET" -> Color(0xFF107C41) to "S"
+        "SLIDE" -> Color(0xFF7B3FB9) to "L"
         else -> Color(0xFF5A6B7B) to "T"
     }
     Box(
@@ -650,7 +682,7 @@ private fun AddDocumentDialog(
 ) {
     var title by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf("DOCX") }
-    val kinds = listOf("DOCX", "XLSX", "PPTX", "PDF")
+    val kinds = listOf("DOCX", "XLSX", "PPTX", "PDF", "SHEET", "SLIDE")
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -665,7 +697,10 @@ private fun AddDocumentDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text("Jenis dokumen", style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     kinds.forEach { k ->
                         FilterChip(
                             selected = kind == k,
@@ -807,6 +842,9 @@ private fun shareDoc(context: Context, doc: DocumentEntity) {
     }
     context.startActivity(Intent.createChooser(send, "Bagikan melalui"))
 }
+
+private fun openText(uri: Uri, context: Context): String =
+    context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
 
 private fun displayName(uri: Uri, context: Context): String {
     var name = "dokumen.txt"
