@@ -70,7 +70,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.maden.office.data.DocumentEntity
 import com.maden.office.ui.theme.OnlyofficeBlue
-import com.maden.office.ui.theme.OnlyofficeBlueDark
 import com.maden.office.ui.theme.OnlyofficeOrange
 import java.text.SimpleDateFormat
 import java.util.Date
