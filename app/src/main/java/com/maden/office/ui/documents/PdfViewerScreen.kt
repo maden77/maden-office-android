@@ -3,13 +3,14 @@ package com.maden.office.ui.documents
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
-import androidx.compose.foundation.Image
+import android.widget.ImageView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -21,17 +22,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.maden.office.ui.theme.OnlyofficeBlue
 import com.maden.office.ui.theme.OnlyofficeTeal
 import java.io.File
@@ -82,14 +80,18 @@ fun PdfViewerScreen(path: String, onBack: () -> Unit, modifier: Modifier = Modif
             } else {
                 LazyColumn(
                     Modifier.fillMaxSize().padding(12.dp),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     itemsIndexed(pages) { index, bitmap ->
-                        Image(
-                            bitmap = bitmap.toComposeImageBitmap(),
-                            contentDescription = "Halaman ${index + 1}",
+                        AndroidView(
+                            factory = { ctx ->
+                                ImageView(ctx).apply {
+                                    scaleType = ImageView.ScaleType.FIT_WIDTH
+                                    setImageBitmap(bitmap)
+                                }
+                            },
                             modifier = Modifier.fillMaxWidth(),
-                            contentScale = ContentScale.FillWidth
+                            onRelease = { it.setImageBitmap(null) }
                         )
                     }
                 }

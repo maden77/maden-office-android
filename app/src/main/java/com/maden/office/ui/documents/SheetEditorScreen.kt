@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -23,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -103,7 +103,7 @@ fun SheetEditorScreen(doc: DocumentEntity, viewModel: DocumentsViewModel, modifi
                         )
                     }
                 }
-                rows.forEachIndexed { r ->
+                rows.forEachIndexed { r, _ ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             (r + 1).toString(),
@@ -119,9 +119,7 @@ fun SheetEditorScreen(doc: DocumentEntity, viewModel: DocumentsViewModel, modifi
                                 modifier = Modifier.weight(1f).height(44.dp),
                                 textStyle = MaterialTheme.typography.bodySmall,
                                 singleLine = true,
-                                contentPadding = OutlinedTextFieldDefaults.contentPadding(
-                                    horizontal = 6.dp, vertical = 2.dp
-                                )
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
