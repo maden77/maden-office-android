@@ -86,7 +86,7 @@ fun PdfViewerScreen(path: String, onBack: () -> Unit, modifier: Modifier = Modif
                         AndroidView(
                             factory = { ctx ->
                                 ImageView(ctx).apply {
-                                    scaleType = ImageView.ScaleType.FIT_WIDTH
+                                    scaleType = ImageView.ScaleType.FIT_CENTER
                                     setImageBitmap(bitmap)
                                 }
                             },

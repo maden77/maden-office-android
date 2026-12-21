@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -118,8 +117,7 @@ fun SheetEditorScreen(doc: DocumentEntity, viewModel: DocumentsViewModel, modifi
                                 onValueChange = { viewModel.updateSheetCell(doc, r, c, it) },
                                 modifier = Modifier.weight(1f).height(44.dp),
                                 textStyle = MaterialTheme.typography.bodySmall,
-                                singleLine = true,
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                                singleLine = true
                             )
                         }
                     }
