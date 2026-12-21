@@ -14,11 +14,19 @@ push ke `main`.
 ## Fitur saat ini
 
 - UI modern: splash animasi, header gradient navy–teal dengan kartu statistik, search pill, filter format, tampilan list/grid, FAB oranye, mode gelap
-- Buat dokumen baru (judul + jenis DOCX / XLSX / PPTX / PDF) lewat dialog
-- Buka file `.txt` / `.md` lewat Storage Access Framework
-- Isi dokumen, tersimpan otomatis ke Room; ekspor sebagai `.txt` dan bagikan (share sheet)
+- Buat dokumen baru: DOCX / XLSX / PPTX / PDF / SHEET (sheet) / SLIDE (presentasi)
+- Spreadsheet SHEET: grid 8×6, total angka otomatis, impor & ekspor CSV
+- Presentasi SLIDE: pager geser antar slide, tambah/hapus slide, ekspor HTML
+- PDF viewer: render semua halaman lokal dengan `PdfRenderer`
+- Pembaca teks ringan DOCX/XLSX (ekstraksi teks `.docx`/`.xlsx`, bukan render layout penuh)
+- Buka file `.txt` / `.md` / `.csv` lewat Storage Access Framework
+- Isi dokumen, tersimpan otomatis ke Room; ekspor `.txt` dan bagikan (share sheet)
 - Pencarian realtime pada judul & isi; kartu menampilkan jenis + waktu terakhir diubah
 - Hapus dokumen; navigasi list ↔ detail lewat state ViewModel
+
+> Catatan kompatibilitas: rendering tata letak `.docx/.xlsx/.pptx` penuh, kolaborasi
+> real-time, dan koneksi cloud seperti ONLYOFFICE butuh Document Server di sisi
+> server; APK ini fokus pada kantor lokal offline.
 
 ## Menandatangani AAB untuk Play Store
 
