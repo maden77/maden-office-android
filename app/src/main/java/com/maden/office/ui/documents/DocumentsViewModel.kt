@@ -161,15 +161,25 @@ class DocumentsViewModel(private val repository: DocumentRepository) : ViewModel
     }
 
     fun importPdf(context: Context, uri: Uri, title: String) = viewModelScope.launch {
-        val id = repository.add(title, "PDF", _uiState.value.currentFolderId)
-        val dir = File(context.filesDir, "pdf")
-        dir.mkdirs()
-        val dest = File(dir, "$id.pdf")
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            FileOutputStream(dest).use { output -> input.copyTo(output) }
+        var id = 0L
+        val result = runCatching {
+            id = repository.add(title, "PDF", _uiState.value.currentFolderId)
+            val dir = File(context.filesDir, "pdf")
+            dir.mkdirs()
+            val dest = File(dir, "$id.pdf")
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(dest).use { output -> input.copyTo(output, bufferSize = 8192) }
+            }
+            require(dest.exists() && dest.length() > 0)
+            dest.absolutePath
         }
-        repository.updateContent(id, dest.absolutePath)
-        _uiState.update { it.copy(showAddDialog = false, selectedId = id) }
+        val path = result.getOrNull()
+        if (path != null) {
+            repository.updateContent(id, path)
+            _uiState.update { it.copy(showAddDialog = false, selectedId = id) }
+        } else if (id > 0) {
+            repository.purgeById(id)
+        }
     }
 
     // ----- Presentasi slide -----

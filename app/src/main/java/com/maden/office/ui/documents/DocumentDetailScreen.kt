@@ -61,8 +61,10 @@ fun DocumentDetailScreen(doc: DocumentEntity, viewModel: DocumentsViewModel, mod
     ) { uri ->
         pendingExport?.let { current ->
             if (uri != null) {
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.bufferedWriter().write(current.content)
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.bufferedWriter().write(current.content)
+                    }
                 }
             }
         }

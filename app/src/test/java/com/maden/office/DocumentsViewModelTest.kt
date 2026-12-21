@@ -52,12 +52,22 @@ class DocumentsViewModelTest {
             items.value = items.value.map { if (it.id == id) it.copy(folderId = folderId) else it }
         }
 
+        override suspend fun clearFolderDocuments(folderId: Long, updatedAt: Long) {
+            items.value = items.value.map {
+                if (it.folderId == folderId) it.copy(folderId = null, updatedAt = updatedAt) else it
+            }
+        }
+
         override suspend fun setTrashedAt(id: Long, trashedAt: Long?) {
             items.value = items.value.map { if (it.id == id) it.copy(trashedAt = trashedAt) else it }
         }
 
         override suspend fun delete(document: DocumentEntity) {
             items.value = items.value - document
+        }
+
+        override suspend fun purgeById(id: Long) {
+            items.value = items.value.filterNot { it.id == id }
         }
     }
 

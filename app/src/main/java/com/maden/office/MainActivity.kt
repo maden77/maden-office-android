@@ -18,6 +18,9 @@ import com.maden.office.ui.SplashScreen
 import com.maden.office.ui.documents.DocumentsScreen
 import com.maden.office.ui.documents.DocumentsViewModel
 import com.maden.office.ui.theme.MadenOfficeTheme
+import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
@@ -27,8 +30,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        Injection.init(applicationContext)
         super.onCreate(savedInstanceState)
+        installCrashLogger()
+        Injection.init(applicationContext)
         setContent {
             var darkTheme by rememberSaveable { mutableStateOf(false) }
             var showSplash by rememberSaveable { mutableStateOf(true) }
@@ -51,6 +55,18 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    private fun installCrashLogger() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching {
+                val writer = StringWriter()
+                throwable.printStackTrace(PrintWriter(writer))
+                File(filesDir, "crash-log.txt").writeText(writer.toString())
+            }
+            previous?.uncaughtException(thread, throwable)
         }
     }
 }

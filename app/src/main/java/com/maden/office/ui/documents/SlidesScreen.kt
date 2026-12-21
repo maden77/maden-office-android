@@ -28,6 +28,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,14 +45,21 @@ import com.maden.office.ui.theme.OnlyofficeTeal
 fun SlidesScreen(doc: DocumentEntity, viewModel: DocumentsViewModel, modifier: Modifier = Modifier) {
     val slides = remember(doc.content) { SlidesCodec.parse(doc.content) }
     val pagerState = rememberPagerState(pageCount = { slides.size })
+    LaunchedEffect(slides.size) {
+        if (slides.isNotEmpty() && pagerState.currentPage >= slides.size) {
+            pagerState.scrollToPage(slides.size - 1)
+        }
+    }
     val context = LocalContext.current
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/html")
     ) { uri ->
         if (uri != null) {
-            context.contentResolver.openOutputStream(uri)?.use { out ->
-                out.write(SlidesCodec.toHtml(slides).toByteArray())
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(SlidesCodec.toHtml(slides).toByteArray())
+                }
             }
         }
     }

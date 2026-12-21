@@ -38,9 +38,15 @@ interface DocumentDao {
     @Query("UPDATE documents SET folderId = :folderId, updatedAt = :updatedAt WHERE id = :id")
     suspend fun moveToFolder(id: Long, folderId: Long?, updatedAt: Long)
 
+    @Query("UPDATE documents SET folderId = NULL, updatedAt = :updatedAt WHERE folderId = :folderId")
+    suspend fun clearFolderDocuments(folderId: Long, updatedAt: Long)
+
     @Query("UPDATE documents SET trashedAt = :trashedAt WHERE id = :id")
     suspend fun setTrashedAt(id: Long, trashedAt: Long?)
 
     @Delete
     suspend fun delete(document: DocumentEntity)
+
+    @Query("DELETE FROM documents WHERE id = :id")
+    suspend fun purgeById(id: Long)
 }

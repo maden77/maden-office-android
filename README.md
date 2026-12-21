@@ -55,7 +55,8 @@ Prototipe aplikasi **office lokal untuk Android** yang ditulis dengan Kotlin, Je
 ### PDF
 
 - Mengimpor PDF lewat SAF dan menyalinnya ke folder privat aplikasi.
-- Melihat semua halaman PDF memakai `PdfRenderer` Android.
+- Melihat PDF memakai `PdfRenderer` Android; render dibatasi 18 halaman pertama dengan bitmap hemat memori agar tidak mudah OOM.
+- Log crash terakhir disimpan lokal dan dapat dibagikan dari tab Pengaturan.
 - Belum bisa membuat, mengedit, memberi anotasi, atau mengisi formulir PDF.
 
 ### Impor dokumen Office ringan
@@ -78,6 +79,7 @@ Ekstraksi ini hanya mengambil teks. Gambar, tabel, gaya, warna, rumus, grafik, t
 | Kolaborasi | Tidak ada akun, login cloud, sinkronisasi real-time, komentar, track changes, atau co-editing. |
 | Engine server | Tidak memakai ONLYOFFICE Document Server, DocsAPI, konektor cloud, atau lisensi engine eksternal. |
 | Keandalan data | Room masih memakai `fallbackToDestructiveMigration()`; perubahan schema pada versi awal dapat menghapus data lokal saat upgrade. |
+| Memori PDF | File besar hanya menampilkan halaman awal; render semua halaman resolusi tinggi belum didukung. |
 | Keamanan rilis | Belum ada konfigurasi keystore produksi; AAB default ditandatangani debug key jika secret tidak diisi. |
 
 Arti label jenis pada dialog “Baru”:
@@ -179,6 +181,6 @@ Berdasarkan keterbatasan saat ini, peningkatan paling masuk akal adalah:
 1. Migrasi Room yang aman dan opsi ekspor/backup data lokal.
 2. Formula spreadsheet dasar, format sel, dan dukungan banyak sheet.
 3. Editor teks yang lebih kaya: undo/redo, daftar, alignment, dan warna teks.
-4. Ekspor PDF sederhana dari dokumen teks.
+4. Ekspor PDF sederhana dari dokumen teks dan navigasi halaman PDF yang lebih baik.
 5. Integrasi library atau engine dokumen yang lebih berat bila ukuran APK dan keandalan sudah dipertimbangkan.
-6. Keystore produksi, penomoran versi yang konsisten, serta instrumentation test untuk UI penting.
+6. Keystore produksi, penomoran versi yang konsisten, migrasi Room yang aman, serta instrumentation test untuk UI penting.

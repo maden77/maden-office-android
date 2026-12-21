@@ -57,11 +57,13 @@ class DocumentRepository(
     suspend fun purge(document: DocumentEntity) =
         documentDao.delete(document)
 
+    suspend fun purgeById(id: Long) = documentDao.purgeById(id)
+
     suspend fun addFolder(name: String): Long =
         folderDao.insert(FolderEntity(name = name.trim()))
 
     suspend fun deleteFolder(folder: FolderEntity) {
-        documentDao.moveToFolder(folder.id, null, now())
+        documentDao.clearFolderDocuments(folder.id, now())
         folderDao.delete(folder)
     }
 }

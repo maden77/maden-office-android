@@ -3,6 +3,7 @@ package com.maden.office.ui.documents
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import java.io.File
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bug
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
@@ -138,20 +140,22 @@ private fun HomeScreen(
             val mime = context.contentResolver.getType(uri)
             val title = displayName(uri, context).substringBeforeLast('.')
             when {
-                mime == "application/pdf" -> viewModel.importPdf(context, uri, title)
+                mime == "application/pdf" -> runCatching { viewModel.importPdf(context, uri, title) }
                 mime == "text/csv" || mime?.endsWith("csv", true) == true ->
-                    viewModel.importSheet(title, openText(uri, context))
+                    viewModel.importSheet(title, runCatching { openText(uri, context) }.getOrDefault(""))
                 mime?.contains("wordprocessingml", true) == true -> {
-                    val text = context.contentResolver.openInputStream(uri)
-                        ?.use { OfficeTextReader.readDocx(it) }.orEmpty()
+                    val text = runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { OfficeTextReader.readDocx(it) }
+                    }.getOrNull().orEmpty()
                     viewModel.importOfficeText("DOCX", title, text)
                 }
                 mime?.contains("spreadsheetml", true) == true -> {
-                    val text = context.contentResolver.openInputStream(uri)
-                        ?.use { OfficeTextReader.readXlsx(it) }.orEmpty()
+                    val text = runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { OfficeTextReader.readXlsx(it) }
+                    }.getOrNull().orEmpty()
                     viewModel.importOfficeText("XLSX", title, text)
                 }
-                else -> viewModel.importDocument(title, openText(uri, context), "TXT")
+                else -> viewModel.importDocument(title, runCatching { openText(uri, context) }.getOrDefault(""), "TXT")
             }
         }
     }
@@ -161,8 +165,10 @@ private fun HomeScreen(
     ) { uri ->
         pendingExport?.let { doc ->
             if (uri != null) {
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.bufferedWriter().write(doc.content)
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.bufferedWriter().write(doc.content)
+                    }
                 }
             }
         }
@@ -293,7 +299,8 @@ private fun HomeScreen(
                     folderCount = state.folders.size,
                     onOpenFile = {
                         openFileLauncher.launch(arrayOf("text/plain", "text/csv", "application/pdf", "*/*"))
-                    }
+                    },
+                    onSendCrashLog = { sendCrashLog(context) }
                 )
                 else -> SimpleList(
                     title = "Terbaru",
@@ -618,7 +625,8 @@ private fun SettingsPanel(
     onToggleDark: () -> Unit,
     docCount: Int,
     folderCount: Int,
-    onOpenFile: () -> Unit
+    onOpenFile: () -> Unit,
+    onSendCrashLog: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Pengaturan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -636,6 +644,9 @@ private fun SettingsPanel(
         }
         OutlinedButton(onClick = onOpenFile, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Filled.Edit, null); Spacer(Modifier.width(8.dp)); Text("Buka file .txt / .csv / .pdf")
+        }
+        OutlinedButton(onClick = onSendCrashLog, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Filled.Bug, null); Spacer(Modifier.width(8.dp)); Text("Kirim log crash terakhir")
         }
         Text(
             "APK debug dan AAB rilis dibangun oleh GitHub Actions. AAB produksi perlu keystore di repository Secrets.",
@@ -733,20 +744,40 @@ private fun shareDoc(context: Context, doc: DocumentEntity) {
         putExtra(Intent.EXTRA_SUBJECT, doc.title)
         putExtra(Intent.EXTRA_TEXT, doc.content)
     }
-    context.startActivity(Intent.createChooser(send, "Bagikan melalui"))
+    runCatching {
+        context.startActivity(Intent.createChooser(send, "Bagikan melalui"))
+    }
 }
 
-private fun openText(uri: Uri, context: Context): String =
-    context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+private fun sendCrashLog(context: Context) {
+    val file = File(context.filesDir, "crash-log.txt")
+    if (!file.exists()) return
+    runCatching {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Maden Office crash log")
+            putExtra(Intent.EXTRA_TEXT, file.readText().take(20_000))
+        }
+        context.startActivity(Intent.createChooser(send, "Kirim log crash"))
+    }
+}
 
-private fun displayName(uri: Uri, context: Context): String {
+private const val MAX_IMPORTED_TEXT_CHARS = 200_000
+
+private fun openText(uri: Uri, context: Context): String = runCatching {
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        input.bufferedReader().use { it.readText().take(MAX_IMPORTED_TEXT_CHARS) }
+    }.orEmpty()
+}.getOrDefault("")
+
+private fun displayName(uri: Uri, context: Context): String = runCatching {
     var name = "dokumen.txt"
     context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
         val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
         if (cursor.moveToFirst() && index >= 0) name = cursor.getString(index)
     }
-    return name
-}
+    name
+}.getOrDefault("dokumen")
 
 private fun todayLabel(): String =
     SimpleDateFormat("EEEE, d MMM yyyy", Locale("id")).format(Date())

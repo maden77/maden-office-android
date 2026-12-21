@@ -53,8 +53,10 @@ fun SheetEditorScreen(doc: DocumentEntity, viewModel: DocumentsViewModel, modifi
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
-            val name = sheetDisplayName(uri, context).substringBeforeLast('.')
+            val text = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText().take(200_000) }
+            }.getOrNull().orEmpty()
+            val name = runCatching { sheetDisplayName(uri, context).substringBeforeLast('.') }.getOrDefault("sheet")
             viewModel.importSheet(name, text)
         }
     }
@@ -63,8 +65,10 @@ fun SheetEditorScreen(doc: DocumentEntity, viewModel: DocumentsViewModel, modifi
         ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
         if (uri != null) {
-            context.contentResolver.openOutputStream(uri)?.use { out ->
-                out.write(SheetCsv.write(rows).toByteArray())
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(SheetCsv.write(rows).toByteArray())
+                }
             }
         }
     }
