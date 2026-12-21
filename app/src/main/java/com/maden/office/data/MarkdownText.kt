@@ -30,7 +30,7 @@ object MarkdownText {
         }
     }
 
-    private fun buildAnnotatedString.appendInline(body: String, base: SpanStyle) {
+    private fun AnnotatedString.Builder.appendInline(body: String, base: SpanStyle) {
         val regex = Regex("""(\*\*[^*]+\*\*|\*[^*\n]+\*|__[^_]+__)""")
         var last = 0
         regex.findAll(body).forEach { match ->

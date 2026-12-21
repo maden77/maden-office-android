@@ -178,11 +178,31 @@ private fun HomeScreen(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             NavigationBar(containerColor = OnlyofficeBlue) {
-                NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Filled.History, null) }, { Text("Terbaru") }, navColors())
-                NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Filled.Folder, null) }, { Text("Folder") }, navColors())
-                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Filled.Star, null) }, { Text("Favorit") }, navColors())
-                NavigationBarItem(tab == 3, { tab = 3 }, { Icon(Icons.Filled.Delete, null) }, { Text("Sampah") }, navColors())
-                NavigationBarItem(tab == 4, { tab = 4 }, { Icon(Icons.Filled.Settings, null) }, { Text("Pengaturan") }, navColors())
+                NavigationBarItem(
+                    selected = tab == 0, onClick = { tab = 0 },
+                    icon = { Icon(Icons.Filled.History, null) },
+                    label = { Text("Terbaru") }, colors = navColors()
+                )
+                NavigationBarItem(
+                    selected = tab == 1, onClick = { tab = 1 },
+                    icon = { Icon(Icons.Filled.Folder, null) },
+                    label = { Text("Folder") }, colors = navColors()
+                )
+                NavigationBarItem(
+                    selected = tab == 2, onClick = { tab = 2 },
+                    icon = { Icon(Icons.Filled.Star, null) },
+                    label = { Text("Favorit") }, colors = navColors()
+                )
+                NavigationBarItem(
+                    selected = tab == 3, onClick = { tab = 3 },
+                    icon = { Icon(Icons.Filled.Delete, null) },
+                    label = { Text("Sampah") }, colors = navColors()
+                )
+                NavigationBarItem(
+                    selected = tab == 4, onClick = { tab = 4 },
+                    icon = { Icon(Icons.Filled.Settings, null) },
+                    label = { Text("Pengaturan") }, colors = navColors()
+                )
             }
         },
         floatingActionButton = {
@@ -486,7 +506,7 @@ private fun FolderBrowser(
             if (docs.isEmpty()) {
                 item { EmptyNote("Belum ada dokumen di root.") }
             }
-            items(docs, key = { it.id }) { doc -> DocRow(doc, actions(doc), onOpen) }
+            items(docs, key = { it.id }) { doc -> DocRow(doc, actions(doc)) { onOpen(doc) } }
         } else {
             item {
                 TextButton(onClick = onCloseFolder) {
@@ -496,7 +516,7 @@ private fun FolderBrowser(
             if (folderDocs.isEmpty()) {
                 item { EmptyNote("Folder ini kosong. Tekan “Baru” untuk membuat dokumen.") }
             }
-            items(folderDocs, key = { it.id }) { doc -> DocRow(doc, actions(doc), onOpen) }
+            items(folderDocs, key = { it.id }) { doc -> DocRow(doc, actions(doc)) { onOpen(doc) } }
         }
     }
 }
@@ -603,7 +623,7 @@ private fun SettingsPanel(
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Pengaturan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Card {
-            Column(Modifier.padding(16.dp), verticalArrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Maden Office", fontWeight = FontWeight.SemiBold)
                 Text("$docCount dokumen · $folderCount folder tersimpan lokal", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
