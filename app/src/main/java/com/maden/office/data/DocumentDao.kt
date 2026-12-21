@@ -1,6 +1,7 @@
 package com.maden.office.data
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
@@ -11,5 +12,11 @@ interface DocumentDao {
     fun observeAll(): Flow<List<DocumentEntity>>
 
     @Insert
-    suspend fun insert(document: DocumentEntity)
+    suspend fun insert(document: DocumentEntity): Long
+
+    @Query("UPDATE documents SET content = :content, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateContent(id: Long, content: String, updatedAt: Long)
+
+    @Delete
+    suspend fun delete(document: DocumentEntity)
 }

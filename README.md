@@ -11,6 +11,13 @@ push ke `main`.
 - MVVM: `ViewModel` + `StateFlow`, repository layer, Room database
 - Unit test JVM (`testDebugUnitTest`)
 
+## Fitur saat ini
+
+- Buat dokumen baru (judul + jenis DOCX / XLSX / PPTX / PDF) lewat dialog
+- Buka dokumen dari daftar, isi/ubah teks, tersimpan otomatis ke Room
+- Hapus dokumen
+- Navigasi list ↔ detail lewat state ViewModel (tanpa library navigasi tambahan)
+
 ## Struktur
 
 ```

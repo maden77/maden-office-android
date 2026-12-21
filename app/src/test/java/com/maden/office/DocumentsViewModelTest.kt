@@ -6,7 +6,6 @@ import com.maden.office.data.DocumentRepository
 import com.maden.office.ui.documents.DocumentsViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -22,18 +21,28 @@ class DocumentsViewModelTest {
 
         override fun observeAll(): Flow<List<DocumentEntity>> = items
 
-        override suspend fun insert(document: DocumentEntity) {
+        override suspend fun insert(document: DocumentEntity): Long {
             items.value = items.value + document
+            return 0L
+        }
+
+        override suspend fun updateContent(id: Long, content: String, updatedAt: Long) {
+            items.value = items.value.map {
+                if (it.id == id) it.copy(content = content, updatedAt = updatedAt) else it
+            }
+        }
+
+        override suspend fun delete(document: DocumentEntity) {
+            items.value = items.value - document
         }
     }
 
     @Test
-    fun addSampleDocument_appendsToList() = runTest {
+    fun addDocument_appendsToList() = runTest {
         val viewModel = DocumentsViewModel(DocumentRepository(FakeDocumentDao()))
 
-        viewModel.addSampleDocument()
+        viewModel.addDocument("Laporan", "DOCX")
 
-        val result = viewModel.documents.first()
-        assertEquals(1, result.size)
+        assertEquals(1, viewModel.uiState.value.items.size)
     }
 }

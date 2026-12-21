@@ -6,7 +6,7 @@ class DocumentRepository(private val dao: DocumentDao) {
 
     val documents: Flow<List<DocumentEntity>> = dao.observeAll()
 
-    suspend fun addSample(title: String, kind: String) {
+    suspend fun add(title: String, kind: String): Long =
         dao.insert(
             DocumentEntity(
                 title = title,
@@ -14,5 +14,10 @@ class DocumentRepository(private val dao: DocumentDao) {
                 updatedAt = System.currentTimeMillis()
             )
         )
-    }
+
+    suspend fun updateContent(id: Long, content: String) =
+        dao.updateContent(id, content, System.currentTimeMillis())
+
+    suspend fun delete(document: DocumentEntity) =
+        dao.delete(document)
 }
